@@ -50,9 +50,12 @@ O instalador aparece na pasta `dist\`. Dá pra instalar e abrir pelo menu Inicia
 
 Botão **Cena 3D** na aba Mídia: texto 3D, formas e modelos `.glb`/`.gltf` (com animações, Draco e Meshopt), materiais (metal, ouro, vidro, neon…), 5 luzes prontas, sombra no chão e câmera com keyframes. Arraste na tela pra orbitar, roda do mouse aproxima, Shift + arrastar move a camada.
 
+Também tem: **tela de vídeo** (TV, celular, tela curva, cartão, cubo, esfera mostrando um vídeo ou foto do projeto), **partículas** (poeira, neve, confete, faíscas, estrelas), efeito **explodir** com keyframe e 19 modelos prontos.
+
+Cada cena aceita **vários objetos** (lista "Objetos na cena": texto, forma, modelo e tela, cada um com posição, giro, material e keyframes próprios) e **efeitos de câmera**: brilho (bloom) e profundidade de campo.
+
 ## Próximos passos planejados
 
-- Legenda automática pela fala (Whisper rodando no PC)
 - Efeitos na placa de vídeo (WebGL) pra chroma key e LUTs mais leves
-- 3D etapa 2: partículas, vídeo projetado em superfície, modelos de animação prontos
+- Legenda automática pela fala (Whisper)
 - Prévia em resolução reduzida (proxy) pra vídeos 4K pesados
