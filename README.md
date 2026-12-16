@@ -46,9 +46,13 @@ O instalador aparece na pasta `dist\`. Dá pra instalar e abrir pelo menu Inicia
 - **Janelas de salvar do Windows** para vídeo, legendas `.srt` e projetos `.recorte`.
 - **Som do vídeo final mixado fora do tempo real**, com limitador pra não estourar.
 
+## 3D
+
+Botão **Cena 3D** na aba Mídia: texto 3D, formas e modelos `.glb`/`.gltf` (com animações, Draco e Meshopt), materiais (metal, ouro, vidro, neon…), 5 luzes prontas, sombra no chão e câmera com keyframes. Arraste na tela pra orbitar, roda do mouse aproxima, Shift + arrastar move a camada.
+
 ## Próximos passos planejados
 
 - Legenda automática pela fala (Whisper rodando no PC)
 - Efeitos na placa de vídeo (WebGL) pra chroma key e LUTs mais leves
-- Cenas 3D com Three.js
+- 3D etapa 2: partículas, vídeo projetado em superfície, modelos de animação prontos
 - Prévia em resolução reduzida (proxy) pra vídeos 4K pesados
