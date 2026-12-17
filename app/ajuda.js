@@ -35,6 +35,15 @@ window.AJUDA = [
 <li>Em <b>Fundo e mesclagem</b> você escolhe o que aparece nas sobras: fundo desfocado do próprio vídeo ou uma cor.</li>
 </ul>`, go: ['Reenquadrar', 'rf'] },
 
+  { id: 'camadas', cat: 'Edição', t: 'Camadas (o que fica na frente)', b: `
+<ul>
+<li>A trilha de cima aparece na frente das de baixo. Vídeos e fotos podem ficar na frente dos textos.</li>
+<li>Selecione um clipe e use <b>Camadas</b>: <b>Pra frente</b>, <b>Pra trás</b>, <b>Frente de tudo</b> e <b>Trás de tudo</b>. Se precisar, o Recorte cria a trilha nova sozinho e apaga a que ficou vazia.</li>
+<li>Atalhos: <kbd>Ctrl</kbd>+<kbd>]</kbd> pra frente e <kbd>Ctrl</kbd>+<kbd>[</kbd> pra trás (com <kbd>Shift</kbd>: de tudo).</li>
+<li>Pra mudar uma trilha inteira de lugar, clique no nome dela e use <b>Camada pra frente</b> ou <b>Camada pra trás</b>.</li>
+</ul>
+<p class="tip">O vídeo principal é sempre a camada de baixo, e os textos ficam acima dele pra não sumirem atrás.</p>` },
+
   { id: 'velocidade', cat: 'Edição', t: 'Velocidade e câmera lenta', b: `
 <ul>
 <li>Selecione o clipe e use os botões de <b>Velocidade</b> (0.25× a 4×) ou o controle <b>Personalizada</b>.</li>
@@ -168,6 +177,8 @@ window.AJUDA = [
 <kbd>D</kbd><span>Duplicar</span>
 <kbd>K</kbd><span>Keyframe em tudo</span>
 <kbd>M</kbd><span>Marcador</span>
+<kbd>Ctrl ]</kbd><span>Camada pra frente (com Shift: frente de tudo)</span>
+<kbd>Ctrl [</kbd><span>Camada pra trás (com Shift: trás de tudo)</span>
 <kbd>← →</kbd><span>Quadro a quadro (com Shift: 1 segundo)</span>
 <kbd>Home</kbd><span>Voltar pro começo</span>
 <kbd>Ctrl Z</kbd><span>Desfazer</span>

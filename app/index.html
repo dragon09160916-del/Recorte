@@ -375,6 +375,41 @@ function addTrack(k,at){
   return at;
 }
 function delTrack(i){const x=P.tracks[i];if(!x||x.k==='L')return false;if(clips.some(c=>c.track===i))return false;if(P.tracks.filter(y=>y.k===x.k).length<2)return false;P.tracks.splice(i,1);for(const c of clips)if(c.track>i)c.track--;return true}
+/* ---------- camadas ---------- */
+// A trilha de cima aparece na frente. Texto e vídeo podem trocar de lugar à vontade; só duas regras:
+// a trilha principal continua sendo a última de vídeo, e nenhum texto fica embaixo dela (ficaria escondido).
+const isVisK=k=>k==='T'||k==='V';
+function moveTrack(i,dir,dry){
+  const j=i+dir,a=P.tracks[i],b=P.tracks[j];if(!a||!b||!isVisK(a.k)||!isVisK(b.k))return false;
+  const main=P.tracks[mainIdx()],T=P.tracks.slice();[T[i],T[j]]=[T[j],T[i]];
+  let mi=-1;T.forEach((x,q)=>{if(x.k==='V')mi=q});if(T[mi]!==main||T.some((x,q)=>x.k==='T'&&q>mi))return false;
+  if(dry)return true;
+  P.tracks=T;for(const c of clips){if(c.track===i)c.track=j;else if(c.track===j)c.track=i}
+  if(selTrack===i)selTrack=j;else if(selTrack===j)selTrack=i;return true;
+}
+// leva um clipe uma camada pra frente (dir -1) ou pra trás (+1); "full" = frente/trás de tudo
+function layerMove(c,dir,full){
+  if(!c||!(isVis(c)||c.kind==='text'||c.kind==='shape'||c.kind==='scene3d'))return'';
+  const own=trOf(c).k,mi=mainIdx(),oldT=trOf(c),N2=P.tracks.length;
+  const ok=j=>{const x=P.tracks[j];return x&&TK[x.k].acc.includes(c.kind)&&!x.lock&&!clips.some(o=>o!==c&&o.track===j&&o.start<c.start+c.dur-.01&&o.start+o.dur>c.start+.01)};
+  let top=0;while(top<N2&&!isVisK(P.tracks[top].k))top++;
+  let to=null,ins=null;
+  if(dir<0){
+    if(full){if(c.track===top)return'Já está na frente de tudo.';if(ok(top))to=top;else ins=top}
+    else{let j=c.track-1;while(j>=0&&!isVisK(P.tracks[j].k))j--;if(j<0)return'Já está na frente de tudo.';if(ok(j))to=j;else ins=j}
+  }else{
+    if(c.track>=mi)return'Esse é o vídeo principal: ele já é a camada de baixo.';
+    const bot=mi-1;
+    if(full){if(c.track===bot)return'Já está logo acima do vídeo principal.';if(ok(bot))to=bot;else ins=mi}
+    else{const j=c.track+1;if(j>=mi)return'Já está logo acima do vídeo principal.';if(ok(j))to=j;else ins=j+1}
+  }
+  if(ins!=null){to=addTrack(own==='V'||own==='T'?own:'V',ins)}
+  c.track=to;
+  // a trilha antiga ficou vazia? some com ela (menos a principal)
+  const oi=P.tracks.indexOf(oldT);if(oi>=0&&oi!==mainIdx()&&!clips.some(x=>x.track===oi))delTrack(oi);
+  return'';
+}
+function layerSel(dir,full){const c=byId(sel);if(!c)return;let msg='';commit(()=>{msg=layerMove(c,dir,full)});toast(msg||(dir<0?(full?'Na frente de tudo':'Uma camada pra frente'):(full?'Atrás de tudo (acima do principal)':'Uma camada pra trás')))}
 function free(kind,start,end){
   const k=kind==='cap'?'L':kind==='text'||kind==='shape'?'T':kind==='audio'?'A':'V';
   const ok=j=>!clips.some(c=>c.track===j&&c.start<end-.01&&c.start+c.dur>start+.01);
@@ -792,7 +827,7 @@ function gxProc(c,e,sw,sh,dw){
     return GX.cv;
   }catch(err){console.warn('placa de vídeo',err);GXno=true;GX=null;return null}
 }
-try{if(localStorage['recorte:debug']==='1')window.__rc={get clips(){return clips},get luts(){return luts},get cv(){return cv},draw:()=>draw(),all:()=>all(),gpu:v=>{GXno=!v;if(!v)GX=null;gxForce=!!v}}}catch(e){}
+try{if(localStorage['recorte:debug']==='1')window.__rc={get P(){return P},get sel(){return sel},get clips(){return clips},get luts(){return luts},get cv(){return cv},draw:()=>draw(),all:()=>all(),gpu:v=>{GXno=!v;if(!v)GX=null;gxForce=!!v}}}catch(e){}
 const blurF=(c,xb)=>{const b=((c.blur||0)+(xb||0))*PXK();return b?`blur(${b}px)`:'none'};
 function warpInit(){
   const c=document.createElement('canvas'),gl=c.getContext('webgl',{premultipliedAlpha:true,preserveDrawingBuffer:true,antialias:true});if(!gl)return null;
@@ -1172,6 +1207,8 @@ document.addEventListener('keydown',e=>{
   else if(k==='escape'){setSelection([]);all()}
   else if(k===' '){e.preventDefault();playing?pause():play()}
   else if(k==='s'&&!mod)split();
+  else if(mod&&(e.key===']'||e.key==='}')){e.preventDefault();layerSel(-1,e.shiftKey)}
+  else if(mod&&(e.key==='['||e.key==='{')){e.preventDefault();layerSel(1,e.shiftKey)}
   else if(k==='d'&&!mod)dup();
   else if(k==='k'&&!mod)keyAll();
   else if(k==='m'&&!mod)toggleMark();
@@ -1203,13 +1240,13 @@ const SEL=(k,l,opts,cur)=>`<div class="rw w"><span>${l}</span><select data-k="${
 const optsOf=(o,cur)=>Object.entries(o).map(([k,n])=>`<option value="${k}" ${k===cur?'selected':''}>${n}</option>`).join('');
 const COL=(k,l)=>{const c=byId(sel);return `<div class="rw w"><span>${l}</span><input type="color" data-k="${k}" value="${c[k]}"></div>`};
 // cada seção do painel → tópico da Ajuda
-const HELPG={ck:'chroma',bgr:'fundo',cor:'cor',flt:'cor',vfx:'voz',eq:'voz',dn:'ruido',vel:'velocidade',pos:'keyframes',tr:'transicoes',fd:'transicoes',anim:'texto',ctx:'texto',txt:'texto',shp:'texto',capst:'legendas',pip:'pip',mask:'pip',bl2:'pip',bg:'formato',r3m:'rot3d',c3:'cena3d',h3:'cena3d',l3:'cena3d',m3:'cena3d',o3:'cena3d',p3:'cena3d',fx3:'cena3d',snd:'audio',mix:'audio',beat:'audio',mk:'timeline',trk:'timeline',keys:'atalhos',mkeys:'atalhos'};
+const HELPG={ck:'chroma',bgr:'fundo',cor:'cor',flt:'cor',vfx:'voz',eq:'voz',dn:'ruido',vel:'velocidade',pos:'keyframes',tr:'transicoes',fd:'transicoes',anim:'texto',ctx:'texto',txt:'texto',shp:'texto',capst:'legendas',pip:'pip',mask:'pip',bl2:'pip',bg:'formato',r3m:'rot3d',c3:'cena3d',h3:'cena3d',l3:'cena3d',m3:'cena3d',o3:'cena3d',p3:'cena3d',fx3:'cena3d',snd:'audio',mix:'audio',beat:'audio',mk:'timeline',trk:'camadas',lay:'camadas',keys:'atalhos',mkeys:'atalhos'};
 const G2=(key,title,body,id)=>`<details class="grp" data-g="${key}" ${id?`id="${id}"`:''} ${closedG.has(key)?'':'open'}><summary>${title}${HELPG[key]&&window.AJUDA?`<button class="hq" data-help="${HELPG[key]}" title="Como funciona">?</button>`:''}</summary>${body}</details>`;
 function capStyleHTML(){return G2('capst','Estilo de todas as legendas',`<div class="chips t">${Object.entries(CST).map(([k,n])=>`<button data-cst="${k}" class="${P.cap.st===k?'on':''}">${n}</button>`).join('')}</div><div style="height:10px"></div><div class="rw w"><span>Fonte</span><select data-ck="font">${fontOpts(P.cap.font,'Padrão do estilo')}</select></div>${RC('size','Tamanho',3,14,.5)}${RC('y','Altura',-45,45,1)}<div class="rw w"><span>Destaque</span><input type="color" data-ck="hl" value="${P.cap.hl}"></div><div class="tgl"><button data-cup="1" class="${P.cap.upper?'on':''}">MAIÚSCULAS</button><button data-capedit="1">Editor de legendas</button></div>`)}
 function trackProps(){
   const i=selTrack,x=P.tracks[i];if(!x)return'';
   const n=clips.filter(c=>c.track===i).length;
-  return `<h2>Trilha</h2>${G2('trk','Ajustes',`<div class="rw w"><span>Nome</span><input type="text" data-tn="1" value="${esc(x.n)}"></div>${x.k==='V'||x.k==='A'?`<div class="rw"><span>Volume</span><input type="range" data-tv="1" min="0" max="2" step=".01" value="${x.vol??1}"><output data-tvo="1">${Math.round((x.vol??1)*100)}%</output></div>`:''}<div class="tgl"><button data-th2="1" class="${x.hide?'on':''}">Ocultar</button><button data-tl2="1" class="${x.lock?'on':''}">Travar</button>${x.k==='V'||x.k==='A'?`<button data-tm2="1" class="${x.mute?'on':''}">Mudo</button>`:''}</div><div class="tgl"><button data-tdel="1" ${n||x.k==='L'||P.tracks.filter(y=>y.k===x.k).length<2?'disabled':''}>Excluir trilha</button></div><p class="note" style="margin-top:8px">${n} clipe${n===1?'':'s'}. Só dá pra excluir trilha vazia.</p>`)}${G2('mix','Mixer',P.tracks.map((y,j)=>y.k==='V'||y.k==='A'?`<div class="rw"><span>${esc(y.n)}</span><input type="range" data-mxv="${j}" min="0" max="2" step=".01" value="${y.vol??1}"><output data-mxo="${j}">${Math.round((y.vol??1)*100)}%</output></div>`:'').join(''))}`;
+  return `<h2>Trilha</h2>${G2('trk','Ajustes',`<div class="rw w"><span>Nome</span><input type="text" data-tn="1" value="${esc(x.n)}"></div>${x.k==='V'||x.k==='A'?`<div class="rw"><span>Volume</span><input type="range" data-tv="1" min="0" max="2" step=".01" value="${x.vol??1}"><output data-tvo="1">${Math.round((x.vol??1)*100)}%</output></div>`:''}<div class="tgl"><button data-th2="1" class="${x.hide?'on':''}">Ocultar</button><button data-tl2="1" class="${x.lock?'on':''}">Travar</button>${x.k==='V'||x.k==='A'?`<button data-tm2="1" class="${x.mute?'on':''}">Mudo</button>`:''}</div>${isVisK(x.k)?`<div class="tgl"><button data-tup="1" ${moveTrack(i,-1,true)?'':'disabled'}>⬆ Camada pra frente</button><button data-tdn="1" ${moveTrack(i,1,true)?'':'disabled'}>⬇ Camada pra trás</button></div>`:''}<div class="tgl"><button data-tdel="1" ${n||x.k==='L'||P.tracks.filter(y=>y.k===x.k).length<2?'disabled':''}>Excluir trilha</button></div><p class="note" style="margin-top:8px">${n} clipe${n===1?'':'s'}. Só dá pra excluir trilha vazia.</p>`)}${G2('mix','Mixer',P.tracks.map((y,j)=>y.k==='V'||y.k==='A'?`<div class="rw"><span>${esc(y.n)}</span><input type="range" data-mxv="${j}" min="0" max="2" step=".01" value="${y.vol??1}"><output data-mxo="${j}">${Math.round((y.vol??1)*100)}%</output></div>`:'').join(''))}`;
 }
 function R3c(k,l,mn,mx,st){const c=byId(sel),o=OB(c),kf=KALL.includes(k),v=kf?val(o,k,lt(c)):o[k];return `<div class="rw${kf?' k':''}"><span>${l}</span><input type="range" data-k3="${k}" min="${mn}" max="${mx}" step="${st}" value="${v}"><output data-o3="${k}">${(FMT[k]||(x=>x))(v)}</output>${kf?`<button class="kd" data-kd3="${k}" title="Keyframe de ${l}" aria-label="Keyframe de ${l}"><i></i></button>`:''}</div>`}
 const COL3c=(k,l)=>`<div class="rw w"><span>${l}</span><input type="color" data-k3="${k}" value="${OB(byId(sel))[k]}"></div>`;
@@ -1267,6 +1304,7 @@ function renderProps(){
     h+=G2('bg','Fundo e mesclagem',`<div class="tgl"><button data-bg="none" class="${c.bg==='none'?'on':''}">Preto</button><button data-bg="blur" class="${c.bg==='blur'?'on':''}">Desfocado</button><button data-bg="color" class="${c.bg==='color'?'on':''}">Cor</button></div>${c.bg==='color'?`<div style="height:8px"></div>${COL('bgc','Cor do fundo')}`:''}<div style="height:8px"></div>${SEL('blend','Mesclagem',optsOf(BLEND,c.blend))}`);
   }
   if(c.kind==='text'||c.kind==='shape')h+=r3mG();
+  if(vis||c.kind==='text'||c.kind==='shape'||c.kind==='scene3d'){const onMain=c.track===mainIdx();h+=G2('lay','Camadas',`<div class="tgl"><button data-lay="-1">⬆ Pra frente</button><button data-lay="1" ${onMain?'disabled':''}>⬇ Pra trás</button></div><div class="tgl"><button data-lay="-2">⏫ Frente de tudo</button><button data-lay="2" ${onMain?'disabled':''}>⏬ Trás de tudo</button></div><p class="note" style="margin-top:8px">${onMain?'Este clipe está no vídeo principal, que é a camada de baixo. "Pra frente" leva ele pra cima dos outros.':'A trilha de cima aparece na frente. Vídeos e fotos podem ficar na frente dos textos.'} Atalhos: Ctrl+] e Ctrl+[ (com Shift: de tudo).</p>`)}
   if(c.kind==='text'||c.kind==='shape')h+=G2('bl2','Mesclagem',SEL('blend','Modo',optsOf(BLEND,c.blend)));
   if(c.kind!=='audio')h+=G2('pos','Posição e keyframes',`<div class="kfnav"><button data-kn="-1">◂ Anterior</button><button data-kn="1">Próximo ▸</button><button data-kclr="1">Limpar</button></div>${R('scale','Escala',.1,3,.01)}${R('x','X',-100,100,.5)}${R('y','Y',-100,100,.5)}${R('rot','Girar',-360,360,1)}${R('op','Opacidade',0,1,.01)}<div class="tgl">${vis?`<button data-fit="contain" class="${c.fit==='contain'?'on':''}">Encaixar</button><button data-fit="cover" class="${c.fit==='cover'?'on':''}">Preencher</button>`:''}<button data-ease="${c.ease==='lin'?'suave':'lin'}">${c.ease==='lin'?'Linear':'Suave'}</button><button data-reset="1">Resetar</button></div>`);
   if(snd){
@@ -1341,9 +1379,10 @@ Pn.addEventListener('click',e=>{
   if(d.cup){P.cap.upper=!P.cap.upper;push(s);all();return}
   if(d.mclr){P.marks=[];push(s);all();return}
   if(selTrack!=null&&!c){const x=P.tracks[selTrack];
-    if(d.th2)x.hide=!x.hide;else if(d.tl2)x.lock=!x.lock;else if(d.tm2)x.mute=!x.mute;else if(d.tdel){if(delTrack(selTrack)){selTrack=null}else return}else return;
+    if(d.tup||d.tdn){if(!moveTrack(selTrack,d.tup?-1:1))return}else if(d.th2)x.hide=!x.hide;else if(d.tl2)x.lock=!x.lock;else if(d.tm2)x.mute=!x.mute;else if(d.tdel){if(delTrack(selTrack)){selTrack=null}else return}else return;
     push(s);all();return}
   if(!c)return;
+  if(d.lay){const v=+d.lay;layerSel(v<0?-1:1,Math.abs(v)===2);return}
   if(d.act){({split,dup,del})[d.act]();return}
   if(d.pick){picking=true;cv.classList.add('pick');toast('Clique na cor do fundo na tela');return}
   if(d.kn){const l=lt(c),ts=kTimes(c),dir=+d.kn;const n=dir>0?ts.find(x=>x>l+.01):[...ts].reverse().find(x=>x<l-.01);if(n!=null)setT(c.start+n);return}
