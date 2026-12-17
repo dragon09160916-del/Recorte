@@ -86,6 +86,11 @@ O botão **Músicas e efeitos sonoros** abre uma biblioteca criada pelo próprio
 
 Vídeos acima de Full HD ganham sozinhos uma **prévia leve**: uma cópia pequena só pra editar, então o preview e a timeline ficam fluidos. A **exportação sempre usa o arquivo original**, em qualidade total. Na Mídia aparece "Prévia leve ✓" (ou ⚡ pra criar à mão). O botão **Prévia leve** na barra da timeline liga/desliga, cria pra todos os vídeos e mostra/apaga o espaço usado.
 
+## Cor na placa de vídeo
+
+Chroma key, LUTs, filtros e ajustes de cor rodam na placa de vídeo, em resolução cheia (antes o chroma e o LUT ficavam limitados a 960 px no preview). Em **Ajuste de cor** também tem: exposição, temperatura, tonalidade, realces, sombras, vinheta, nitidez e granulado, além do botão **Zerar ajustes**.
+
 ## Próximos passos planejados
 
-- Efeitos na placa de vídeo (WebGL) pra chroma key e LUTs mais leves
+- Presets de exportação (YouTube, Reels/TikTok, WhatsApp)
+- Instalador .exe
