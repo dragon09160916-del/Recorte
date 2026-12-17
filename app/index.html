@@ -225,6 +225,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:5px;padding:1
 .trb{position:absolute;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:6px;background:#111;border:1.5px solid #666;z-index:4;display:grid;place-items:center;cursor:pointer;color:#bbb;min-height:0;padding:0}
 .trb.on{border-color:#fff;background:var(--ac);color:#fff}
 .trb svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.2;pointer-events:none}
+.mq{position:absolute;border:1px solid var(--ac);background:#4c8dff22;z-index:6;pointer-events:none}
 .ph{position:absolute;top:0;bottom:0;width:2px;background:#fff;pointer-events:none;z-index:5;margin-left:-1px}
 .ph::before{content:"";position:absolute;top:0;left:-6px;border:7px solid transparent;border-top:9px solid #fff}
 .dur{position:absolute;top:2px;right:6px;font-size:10px;opacity:.8;pointer-events:none;z-index:1}
@@ -233,6 +234,8 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:5px;padding:1
   <div class="tlbar">
     <button id="split" title="Dividir no cursor (S)"><svg class="i" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></svg>Dividir</button>
     <button id="del" title="Apagar (Delete)"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Apagar</button>
+    <button id="rdel" title="Apagar e fechar o buraco (Shift+Delete)"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h10M6 7l1 13h6l1-13M9 7V4h4v3"/><path d="m22 12-4-4v8z" fill="currentColor"/></svg>Apagar e fechar</button>
+    <button id="sepA" title="Separar o áudio do vídeo"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1.5"/><path d="M4 18h2l2-3 2 5 2-6 2 4 2-2h4"/></svg>Separar áudio</button>
     <button id="dup" title="Duplicar (D)"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>Duplicar</button>
     <button id="keyB" title="Keyframe em tudo (K)"><svg class="i" viewBox="0 0 24 24"><path d="m12 3 9 9-9 9-9-9z"/></svg>Keyframe</button>
     <button id="mkB" title="Marcador de batida (M)"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12v12l-6 6-6-6z"/></svg>Marcador</button>
@@ -429,7 +432,7 @@ function commit(fn){const s=snap();fn();push(s);all()}
 function restore(s){const o=JSON.parse(s);pause();clips=o.clips;P.cap=o.cap||P.cap;P.tracks=o.tracks||P.tracks;P.marks=o.marks||[];setAspect(o.aspect);if(sel&&!byId(sel))sel=null;if(selTrack!=null&&!P.tracks[selTrack])selTrack=null;for(const id in els)if(!byId(id))els[id].pause();all();dirty()}
 function undo(){if(!undoS.length)return;redoS.push(snap());restore(undoS.pop());btns()}
 function redo(){if(!redoS.length)return;undoS.push(snap());restore(redoS.pop());btns()}
-function btns(){$('#undo').disabled=!undoS.length;$('#redo').disabled=!redoS.length;const c=byId(sel);$('#del').disabled=$('#dup').disabled=!c;$('#keyB').disabled=!c||c.kind==='audio'||c.kind==='cap';$('#split').disabled=!clipToSplit()}
+function btns(){$('#undo').disabled=!undoS.length;$('#redo').disabled=!redoS.length;const c=byId(sel),n=selIds().length;$('#del').disabled=$('#dup').disabled=$('#rdel').disabled=!n;$('#sepA').disabled=!(c&&c.kind==='video'&&!(c.aSep&&byId(c.aSep)));$('#keyB').disabled=!c||c.kind==='audio'||c.kind==='cap';$('#split').disabled=!clipToSplit()}
 
 const req=r=>new Promise((a,b)=>{r.onsuccess=()=>a(r.result);r.onerror=()=>b(r.error)});
 const store=(s,m='readonly')=>idb.transaction(s,m).objectStore(s);
@@ -718,7 +721,7 @@ function renderTL(){
     const kd=kTimes(c).filter(z=>z>=0&&z<=c.dur).map(z=>`<i class="kdm" style="left:${z*pps}px"></i>`).join('');
     const lab=c.kind==='scene3d'?'3D · '+lab3(c)+(c.objs3?.length?` +${c.objs3.length}`:''):c.kind==='text'||c.kind==='cap'?c.text.replace(/\n/g,' '):c.kind==='shape'?SHP[c.sh]:c.name;
     const col=x.k==='V'&&i!==mainIdx()&&k==='vid'?'background-color:var(--ov);':'';
-    return `<div class="clip ${k} ${c.id===sel?'sel':''}" data-id="${c.id}" style="left:${c.start*pps}px;width:${Math.max(4,c.dur*pps)}px;${bg}${col}">${c.fi?`<i class="fade i" style="width:${c.fi*pps}px"></i>`:''}${c.fo?`<i class="fade o" style="width:${c.fo*pps}px"></i>`:''}<span class="lb">${esc(lab)}</span>${c.dur*pps>70&&c.kind!=='cap'?`<span class="dur">${c.dur.toFixed(1)}s${c.speed!==1?' · '+c.speed+'×':''}${c.ramp!=='none'?' · '+RAMP[c.ramp]:''}</span>`:''}${kd}<i class="h hl"></i><i class="h hr"></i></div>`}).join('')}${x.k==='V'?clips.filter(c=>c.track===i&&prevOf(c)).map(c=>`<button class="trb ${c.tr!=='none'?'on':''}" data-tr="${c.id}" style="left:${c.start*pps}px" title="Transição: ${TRN[c.tr]}" aria-label="Transição">${trIco}</button>`).join(''):''}</div>`).join('')+`<div class="ph" id="ph" style="left:${t*pps}px"></div>`;
+    return `<div class="clip ${k} ${isSel(c.id)?'sel':''}" data-id="${c.id}" style="left:${c.start*pps}px;width:${Math.max(4,c.dur*pps)}px;${bg}${col}">${c.fi?`<i class="fade i" style="width:${c.fi*pps}px"></i>`:''}${c.fo?`<i class="fade o" style="width:${c.fo*pps}px"></i>`:''}<span class="lb">${esc(lab)}</span>${c.dur*pps>70&&c.kind!=='cap'?`<span class="dur">${c.dur.toFixed(1)}s${c.speed!==1?' · '+c.speed+'×':''}${c.ramp!=='none'?' · '+RAMP[c.ramp]:''}</span>`:''}${kd}<i class="h hl"></i><i class="h hr"></i></div>`}).join('')}${x.k==='V'?clips.filter(c=>c.track===i&&prevOf(c)).map(c=>`<button class="trb ${c.tr!=='none'?'on':''}" data-tr="${c.id}" style="left:${c.start*pps}px" title="Transição: ${TRN[c.tr]}" aria-label="Transição">${trIco}</button>`).join(''):''}</div>`).join('')+`<div class="ph" id="ph" style="left:${t*pps}px"></div>`;
   for(const cl of document.querySelectorAll('#inner .clip')){const c=byId(cl.dataset.id);if(c&&isMed(c))wave(cl,c)}
 }
 $('#labels').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
@@ -727,25 +730,47 @@ $('#labels').addEventListener('click',e=>{const b=e.target.closest('button');if(
   if(d.th!=null)x.hide=!x.hide;else if(d.tl!=null)x.lock=!x.lock;else if(d.tm!=null)x.mute=!x.mute;
   push(s);all()});
 let drag=null;
+/* ---------- seleção múltipla ---------- */
+const msel=new Set();let mselAnchor=null,clipBoard=null;
+function selIds(){if(mselAnchor!==sel){msel.clear();mselAnchor=sel}const a=sel&&byId(sel)?[sel]:[];for(const id of msel)if(id!==sel&&byId(id))a.push(id);return a}
+const isSel=id=>selIds().includes(id);
+function setSelection(ids){ids=ids.filter(id=>byId(id));sel=ids[0]||null;msel.clear();for(const id of ids.slice(1))msel.add(id);mselAnchor=sel;selTrack=null}
 $('#inner').addEventListener('pointerdown',e=>{
   if(exporting||live)return;
   const tb=e.target.closest('.trb');
   if(tb){sel=tb.dataset.tr;renderTL();renderProps();btns();showTab('props');setTimeout(()=>$('#trG')?.scrollIntoView({block:'nearest'}),30);e.preventDefault();return}
   const cl=e.target.closest('.clip');
-  if(cl){const c=byId(cl.dataset.id);if(trOf(c).lock){toast('Trilha travada');return}sel=c.id;selTrack=null;const mode=e.target.classList.contains('hl')?'l':e.target.classList.contains('hr')?'r':'m';drag={c,mode,x:e.clientX,o:clone(c),s:snap(),mv:false};renderTL();renderProps();btns();e.preventDefault()}
+  if(cl){const c=byId(cl.dataset.id);if(trOf(c).lock){toast('Trilha travada');return}
+    if(e.ctrlKey||e.metaKey||e.shiftKey){const ids=selIds();const i=ids.indexOf(c.id);if(i>=0)ids.splice(i,1);else ids.push(c.id);setSelection(i>=0?ids:[c.id,...ids.filter(x=>x!==c.id)]);all();e.preventDefault();return}
+    const mode=e.target.classList.contains('hl')?'l':e.target.classList.contains('hr')?'r':'m';
+    const grp=mode==='m'&&isSel(c.id)&&selIds().length>1;
+    if(!grp)setSelection([c.id]);else{const ids=selIds();setSelection([c.id,...ids.filter(x=>x!==c.id)])}
+    drag={c,mode,x:e.clientX,o:clone(c),s:snap(),mv:false,grp:grp?selIds().map(id=>{const x=byId(id);return{x,s0:x.start}}):null};renderTL();renderProps();btns();e.preventDefault()}
   else if(e.target.closest('#ruler')){drag={mode:'s'};scrub(e);e.preventDefault()}
-  else if(e.target.closest('.row')){drag={mode:'tap',x:e.clientX,y:e.clientY}}
+  else if(e.target.closest('.row')){drag={mode:'tap',x:e.clientX,y:e.clientY,mouse:e.pointerType==='mouse',add:e.ctrlKey||e.metaKey||e.shiftKey,base:e.ctrlKey||e.metaKey||e.shiftKey?selIds():[]}}
 });
 function scrub(e){const r=$('#inner').getBoundingClientRect();setT((e.clientX-r.left)/pps)}
-function snapPts(c){const p=[0,t,...P.marks];for(const x of clips)if(x.id!==c.id)p.push(x.start,x.start+x.dur);return p}
+function snapPts(c){const p=[0,t,...P.marks],g=drag?.grp?new Set(drag.grp.map(q=>q.x.id)):null;for(const x of clips)if(x.id!==c.id&&!(g&&g.has(x.id)))p.push(x.start,x.start+x.dur);return p}
 function snapTo(v,pts){if(!magnet)return v;const th=10/pps;let best=v,d=th;for(const p of pts){const dd=Math.abs(p-v);if(dd<d){d=dd;best=p}}return best}
 window.addEventListener('pointermove',e=>{
   if(!drag)return;
   if(drag.mode==='s'){scrub(e);return}
-  if(drag.mode==='tap')return;
+  if(drag.mode==='tap'){
+    if(!drag.mouse||Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;
+    const ir=$('#inner').getBoundingClientRect(),x0=Math.min(drag.x,e.clientX),x1=Math.max(drag.x,e.clientX),y0=Math.min(drag.y,e.clientY),y1=Math.max(drag.y,e.clientY);
+    let q=$('#mq');if(!q){q=document.createElement('div');q.id='mq';q.className='mq';$('#inner').append(q)}
+    Object.assign(q.style,{left:x0-ir.left+'px',top:y0-ir.top+'px',width:x1-x0+'px',height:y1-y0+'px'});
+    const hit=[...document.querySelectorAll('#inner .clip')].filter(el=>{const r=el.getBoundingClientRect();return r.right>x0&&r.left<x1&&r.bottom>y0&&r.top<y1}).map(el=>el.dataset.id).filter(id=>!trOf(byId(id)).lock);
+    drag.box=[...new Set([...drag.base,...hit])];
+    for(const el of document.querySelectorAll('#inner .clip'))el.classList.toggle('sel',drag.box.includes(el.dataset.id));
+    return}
   const {c,o}=drag,dx=(e.clientX-drag.x)/pps;if(Math.abs(e.clientX-drag.x)>3)drag.mv=true;if(!drag.mv)return;
   const m=mOf(c),pts=snapPts(c);
-  if(drag.mode==='m'){
+  if(drag.mode==='m'&&drag.grp){
+    const mn=Math.min(...drag.grp.map(g=>g.s0));let d=Math.max(-mn,dx);
+    const s1=snapTo(o.start+d,pts),e1=snapTo(o.start+o.dur+d,pts);if(s1!==o.start+d)d=s1-o.start;else if(e1!==o.start+o.dur+d)d=e1-o.start-o.dur;d=Math.max(-mn,d);
+    for(const g of drag.grp)g.x.start=+(g.s0+d).toFixed(4);
+  }else if(drag.mode==='m'){
     let s=Math.max(0,o.start+dx);const s2=snapTo(s,pts),e2=snapTo(s+o.dur,pts);s=s2!==s?s2:e2!==s+o.dur?e2-o.dur:s;c.start=Math.max(0,s);
     for(const row of document.querySelectorAll('.row')){const r=row.getBoundingClientRect();if(e.clientY>=r.top&&e.clientY<r.bottom){const i=+row.dataset.tr,x=P.tracks[i];if(TK[x.k].acc.includes(c.kind)&&!x.lock)c.track=i}}
   }else if(drag.mode==='l'){
@@ -759,7 +784,8 @@ window.addEventListener('pointermove',e=>{
 window.addEventListener('pointerup',e=>{
   sliding=false;
   if(!drag)return;
-  if(drag.mode==='tap'&&Math.abs(e.clientX-drag.x)<6&&Math.abs(e.clientY-drag.y)<6){scrub(e);sel=null;renderTL();renderProps();btns()}
+  if(drag.mode==='tap'&&drag.box){$('#mq')?.remove();setSelection(drag.box);all();if(drag.box.length>1)toast(drag.box.length+' clipes selecionados')}
+  else if(drag.mode==='tap'&&Math.abs(e.clientX-drag.x)<6&&Math.abs(e.clientY-drag.y)<6){scrub(e);if(!drag.add)setSelection([]);renderTL();renderProps();btns()}
   else if(drag.mv){push(drag.s);all()}
   else if(drag.c&&innerWidth<900)showTab('props');
   drag=null;
@@ -815,11 +841,23 @@ function setSpeed(c,v){
   if(c.track===mainIdx()){const dl=nd-old;for(const x of clips)if(x!==c&&x.track===c.track&&x.start>=end-.01)x.start=Math.max(0,x.start+dl)}
 }
 function split(){const c=clipToSplit();if(!c)return;commit(()=>{sel=splitAt(c,t).id})}
-function del(){const c=byId(sel);if(!c)return;commit(()=>{clips=clips.filter(x=>x!==c);dropEl(c.id);sel=null})}
-function dup(){const c=byId(sel);if(!c)return;commit(()=>{const b=clone(c);b.id=uid();b.start=c.start+c.dur;clips.push(b);sel=b.id})}
+function del(){const ids=selIds();if(!ids.length)return;commit(()=>{clips=clips.filter(x=>!ids.includes(x.id));ids.forEach(dropEl);setSelection([])})}
+function rippleDel(){const ids=selIds();if(!ids.length)return;commit(()=>{const rm=clips.filter(x=>ids.includes(x.id)).sort((a,b)=>b.start-a.start);clips=clips.filter(x=>!ids.includes(x.id));ids.forEach(dropEl);
+  for(const r of rm){const end=r.start+r.dur;for(const x of clips)if(x.track===r.track&&x.start>=end-.01){x.start=Math.max(0,+(x.start-r.dur).toFixed(4));const au=x.aSep&&byId(x.aSep);if(au&&!ids.includes(au.id))au.start=Math.max(0,+(au.start-r.dur).toFixed(4))}}
+  setSelection([])});toast('Apagado e buraco fechado')}
+function dup(){const ids=selIds();if(!ids.length)return;commit(()=>{const g=ids.map(byId),mn=Math.min(...g.map(x=>x.start)),mx=Math.max(...g.map(x=>x.start+x.dur));setSelection(pasteItems(g.map(clone),mn,mx))})}
+function pasteItems(items,t0,at){const out=[];for(const it of items){const n=clone(it);n.id=uid();n.start=+(at+(it.start-t0)).toFixed(4);n.aSep=null;
+  const tr=P.tracks[n.track],busy=x=>clips.some(y=>y.track===x&&y.start<n.start+n.dur-.01&&y.start+y.dur>n.start+.01);
+  if(!tr||!TK[tr.k].acc.includes(n.kind)||tr.lock||busy(n.track))n.track=free(n.kind,n.start,n.start+n.dur);
+  clips.push(n);out.push(n.id)}return out}
+function copySel(cut){const ids=selIds();if(!ids.length)return;const g=ids.map(byId);clipBoard={items:g.map(clone),t0:Math.min(...g.map(x=>x.start))};toast((cut?'Recortado':'Copiado')+': '+g.length+' clipe'+(g.length>1?'s':''));if(cut)del()}
+function pasteSel(){if(!clipBoard)return;commit(()=>{setSelection(pasteItems(clipBoard.items,clipBoard.t0,t))});toast('Colado no cursor')}
+function sepAudio(){const c=byId(sel);if(!c||c.kind!=='video'){toast('Selecione um clipe de vídeo');return}if(c.aSep&&byId(c.aSep)){toast('O áudio deste clipe já foi separado');return}
+  commit(()=>{const a=mk('audio',{mid:c.mid,name:c.name+' (áudio)',start:c.start,dur:c.dur,inP:c.inP,speed:c.speed,ramp:c.ramp,keepPitch:c.keepPitch,vol:c.vol||1,fi:c.fi,fo:c.fo,duck:c.duck,duckA:c.duckA});a.track=free('audio',a.start,a.start+a.dur);clips.push(a);c.vol=0;c.aSep=a.id;setSelection([a.id])});toast('Áudio separado numa trilha de áudio')}
+function joinAudio(c){commit(()=>{const a=byId(c.aSep);if(a){c.vol=a.vol;clips=clips.filter(x=>x!==a);dropEl(a.id)}else c.vol=1;c.aSep=null})}
 function keyAll(){const c=byId(sel);if(!c||c.kind==='audio'||c.kind==='cap')return;commit(()=>{const l=lt(c);for(const k of (c.kind==='scene3d'?KALL:KP))setKey(c,k,l,val(c,k,l))})}
 function toggleMark(){commit(()=>{const i=P.marks.findIndex(m=>Math.abs(m-t)<.06);if(i>=0&&!playing)P.marks.splice(i,1);else if(i<0){P.marks.push(+t.toFixed(3));P.marks.sort((a,b)=>a-b)}})}
-$('#split').onclick=split;$('#del').onclick=del;$('#dup').onclick=dup;$('#keyB').onclick=keyAll;$('#mkB').onclick=toggleMark;
+$('#split').onclick=split;$('#del').onclick=del;$('#dup').onclick=dup;$('#rdel').onclick=rippleDel;$('#sepA').onclick=sepAudio;$('#keyB').onclick=keyAll;$('#mkB').onclick=toggleMark;
 $('#snapB').onclick=e=>{magnet=!magnet;e.currentTarget.classList.toggle('on',magnet)};
 $('#trkB').onclick=()=>{box.innerHTML=`<h2>Nova trilha</h2><p>Trilhas de cima aparecem na frente das de baixo.</p><div class="btns"><button data-nt="V">Vídeo</button><button data-nt="A">Áudio</button><button data-nt="T">Texto e elementos</button></div><div class="btns"><button id="xC">Fechar</button></div>`;ovl.classList.add('on');$('#xC').onclick=closeBox;box.querySelectorAll('[data-nt]').forEach(b=>b.onclick=()=>{commit(()=>{selTrack=addTrack(b.dataset.nt);sel=null});closeBox();showTab('props')})};
 $('#undo').onclick=undo;$('#redo').onclick=redo;
@@ -833,11 +871,17 @@ document.addEventListener('keydown',e=>{
   if(mod&&k==='z'){e.preventDefault();e.shiftKey?redo():undo()}
   else if(mod&&k==='y'){e.preventDefault();redo()}
   else if(mod&&k==='s'){e.preventDefault();saveNow()}
+  else if(mod&&k==='c'){e.preventDefault();copySel(false)}
+  else if(mod&&k==='x'){e.preventDefault();copySel(true)}
+  else if(mod&&k==='v'){e.preventDefault();pasteSel()}
+  else if(mod&&k==='a'){e.preventDefault();setSelection(clips.filter(x=>!trOf(x).lock).map(x=>x.id));all();toast('Tudo selecionado')}
+  else if(k==='escape'){setSelection([]);all()}
   else if(k===' '){e.preventDefault();playing?pause():play()}
   else if(k==='s'&&!mod)split();
   else if(k==='d'&&!mod)dup();
   else if(k==='k'&&!mod)keyAll();
   else if(k==='m'&&!mod)toggleMark();
+  else if((k==='delete'||k==='backspace')&&e.shiftKey)rippleDel();
   else if(k==='delete'||k==='backspace')del();
   else if(k==='arrowleft')setT(t-(e.shiftKey?1:1/30));
   else if(k==='arrowright')setT(t+(e.shiftKey?1:1/30));
@@ -900,8 +944,10 @@ function props3(c){
 }
 function renderProps(){
   const c=byId(sel),Pn=$('#props');
+  if(selIds().length>1){const g=selIds().map(byId),mn=Math.min(...g.map(x=>x.start)),mx=Math.max(...g.map(x=>x.start+x.dur));
+    Pn.innerHTML=`<h2>${g.length} clipes selecionados</h2><p class="note">De ${fmt(mn)} a ${fmt(mx)}. Arraste qualquer um deles na timeline pra mover todos juntos.</p><div class="grp"><div class="tgl"><button data-mact="del">Apagar</button><button data-mact="rdel">Apagar e fechar o buraco</button></div><div class="tgl"><button data-mact="dup">Duplicar</button><button data-mact="copy">Copiar</button><button data-mact="cut">Recortar</button></div><div class="tgl"><button data-mact="none">Desmarcar</button></div></div>${G2('mkeys','Atalhos',`<div class="keys"><kbd>Ctrl/Shift + clique</kbd><span>Marcar ou desmarcar um clipe</span><kbd>Arrastar no vazio</kbd><span>Selecionar com caixa</span><kbd>Ctrl A</kbd><span>Selecionar tudo</span><kbd>Ctrl C / X / V</kbd><span>Copiar, recortar, colar no cursor</span><kbd>Shift Del</kbd><span>Apagar e fechar o buraco</span><kbd>Esc</kbd><span>Desmarcar</span></div>`)}`;return}
   if(!c&&selTrack!=null&&P.tracks[selTrack]){Pn.innerHTML=trackProps();return}
-  if(!c){Pn.innerHTML=`<div class="empty"><h2>Ajustes</h2><p>Toque num clipe da timeline pra editar, ou no nome de uma trilha pra abrir o mixer. Duplo clique num texto na tela edita direto.</p>${G2('mk','Marcadores',`<p class="note">${P.marks.length} marcador${P.marks.length===1?'':'es'}. Aperte M no ritmo da música enquanto toca, ou use "Detectar batidas" num clipe de áudio.</p><div class="tgl"><button data-mclr="1" ${P.marks.length?'':'disabled'}>Limpar marcadores</button></div>`)}${G2('keys','Atalhos',`<div class="keys"><kbd>Espaço</kbd><span>Play / pausa</span><kbd>S</kbd><span>Dividir no cursor</span><kbd>K</kbd><span>Keyframe em tudo</span><kbd>M</kbd><span>Marcador de batida</span><kbd>D</kbd><span>Duplicar</span><kbd>Del</kbd><span>Apagar</span><kbd>← →</kbd><span>Quadro a quadro (Shift: 1s)</span><kbd>Ctrl Z</kbd><span>Desfazer</span><kbd>Ctrl S</kbd><span>Salvar agora</span></div>`)}</div>`;return}
+  if(!c){Pn.innerHTML=`<div class="empty"><h2>Ajustes</h2><p>Toque num clipe da timeline pra editar, ou no nome de uma trilha pra abrir o mixer. Duplo clique num texto na tela edita direto.</p>${G2('mk','Marcadores',`<p class="note">${P.marks.length} marcador${P.marks.length===1?'':'es'}. Aperte M no ritmo da música enquanto toca, ou use "Detectar batidas" num clipe de áudio.</p><div class="tgl"><button data-mclr="1" ${P.marks.length?'':'disabled'}>Limpar marcadores</button></div>`)}${G2('keys','Atalhos',`<div class="keys"><kbd>Espaço</kbd><span>Play / pausa</span><kbd>S</kbd><span>Dividir no cursor</span><kbd>K</kbd><span>Keyframe em tudo</span><kbd>M</kbd><span>Marcador de batida</span><kbd>D</kbd><span>Duplicar</span><kbd>Del</kbd><span>Apagar</span><kbd>← →</kbd><span>Quadro a quadro (Shift: 1s)</span><kbd>Ctrl Z</kbd><span>Desfazer</span><kbd>Ctrl S</kbd><span>Salvar agora</span><kbd>Ctrl/Shift + clique</kbd><span>Selecionar vários</span><kbd>Ctrl C / X / V</kbd><span>Copiar, recortar, colar</span><kbd>Shift Del</kbd><span>Apagar e fechar o buraco</span></div>`)}</div>`;return}
   if(c.kind==='cap'){Pn.innerHTML=`<h2>Legenda</h2>${G2('ctx','Texto',`<textarea data-k="text" aria-label="Texto da legenda">${esc(c.text)}</textarea>`)}${capStyleHTML()}<div class="grp"><div class="tgl"><button data-act="split">Dividir</button><button data-act="del">Apagar</button></div></div>`;return}
   const vis=isVis(c),snd=isMed(c);
   let h=`<h2>${{text:'Texto',video:'Vídeo',image:'Foto',audio:'Áudio',shape:'Elemento',scene3d:'Cena 3D'}[c.kind]}</h2>`;
@@ -922,7 +968,7 @@ function renderProps(){
   if(c.kind==='text'||c.kind==='shape')h+=G2('bl2','Mesclagem',SEL('blend','Modo',optsOf(BLEND,c.blend)));
   if(c.kind!=='audio')h+=G2('pos','Posição e keyframes',`<div class="kfnav"><button data-kn="-1">◂ Anterior</button><button data-kn="1">Próximo ▸</button><button data-kclr="1">Limpar</button></div>${R('scale','Escala',.1,3,.01)}${R('x','X',-100,100,.5)}${R('y','Y',-100,100,.5)}${R('rot','Girar',-360,360,1)}${R('op','Opacidade',0,1,.01)}<div class="tgl">${vis?`<button data-fit="contain" class="${c.fit==='contain'?'on':''}">Encaixar</button><button data-fit="cover" class="${c.fit==='cover'?'on':''}">Preencher</button>`:''}<button data-ease="${c.ease==='lin'?'suave':'lin'}">${c.ease==='lin'?'Linear':'Suave'}</button><button data-reset="1">Resetar</button></div>`);
   if(snd){
-    h+=G2('snd','Som',`${R('vol','Volume',0,2,.01)}<div class="tgl"><button data-mute="1">${c.vol===0?'Ativar som':'Silenciar'}</button><button data-norm="1">Normalizar</button></div><div class="tgl"><button data-b="duck" class="${c.duck?'on':''}" title="Abaixa este clipe quando outro áudio tem voz">Ducking ${c.duck?'ligado':'desligado'}</button></div>${c.duck?R('duckA','Abaixar p/',0,1,.01):''}`);
+    h+=G2('snd','Som',`${c.kind==='video'?(c.aSep&&byId(c.aSep)?`<p class="note">O áudio deste vídeo está separado numa trilha de áudio.</p><div class="tgl" style="margin-bottom:8px"><button data-joina="1">Juntar o áudio de volta</button></div>`:`<div class="tgl" style="margin-bottom:8px"><button data-sepa="1">Separar áudio</button></div>`):''}${R('vol','Volume',0,2,.01)}<div class="tgl"><button data-mute="1">${c.vol===0?'Ativar som':'Silenciar'}</button><button data-norm="1">Normalizar</button></div><div class="tgl"><button data-b="duck" class="${c.duck?'on':''}" title="Abaixa este clipe quando outro áudio tem voz">Ducking ${c.duck?'ligado':'desligado'}</button></div>${c.duck?R('duckA','Abaixar p/',0,1,.01):''}`);
     h+=G2('beat','Batidas',`<div class="tgl"><button data-beat="1">Detectar batidas</button>${vis?'<button data-cutb="1">Cortar nas batidas</button>':''}</div><p class="note" style="margin-top:8px">${P.marks.length} marcador${P.marks.length===1?'':'es'} no projeto.</p>`);
   }else if(vis)h+=G2('beat','Batidas',`<div class="tgl"><button data-cutb="1" ${P.marks.length?'':'disabled'}>Cortar nas batidas</button></div><p class="note" style="margin-top:8px">Divide o clipe em cada marcador.</p>`);
   h+=G2('fd','Fade',`${R('fi','Entrada',0,Math.min(3,c.dur/2),.1)}${R('fo','Saída',0,Math.min(3,c.dur/2),.1)}`);
@@ -966,6 +1012,9 @@ Pn.addEventListener('input',e=>{
 Pn.addEventListener('change',()=>{sliding=false;if(pend){push(pend);pend=null;renderTL()}});
 Pn.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const c=byId(sel),d=b.dataset;
+  if(d.mact){({del,rdel:rippleDel,dup,copy:()=>copySel(false),cut:()=>copySel(true),none:()=>{setSelection([]);all()}})[d.mact]();return}
+  if(d.sepa){sepAudio();return}
+  if(d.joina){joinAudio(c);return}
   const s=pend||snap();pend=null;
   if(d.capedit){capModal();return}
   if(d.cst){P.cap.st=d.cst;push(s);all();return}

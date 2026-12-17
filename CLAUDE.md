@@ -33,3 +33,8 @@ Editor de vídeo em Electron. O dono do projeto fala português; responda e escr
 - Modelos: `onnx-community/whisper-base|whisper-small|whisper-large-v3-turbo`, baixados do Hugging Face na primeira vez (cache do navegador do Electron). WebGPU se tiver, senão WASM `q8`.
 - `main.js` manda COOP/COEP (`credentialless`) em todas as respostas do `app://` pra ter `crossOriginIsolated` e usar vários núcleos no WASM.
 - No editor: `autoCaptions()` mixa o áudio (`mixAudio(T,null,true)` devolve AudioBuffer), converte pra 16 kHz mono (`to16k`), corta em pedaços de até 30 s nos trechos mais silenciosos (`splitQuiet`), pula pedaços sem som, manda cada um pro worker e monta as legendas com `buildCaps` (filtra alucinações comuns como "Amara.org" e "[Música]", divide por N palavras e distribui o tempo pelo tamanho do texto).
+
+## Edição em grupo
+- Seleção: `sel` é o clipe principal e `msel` (Set) guarda os outros. `selIds()` devolve todos; `msel` só vale enquanto `sel` for igual a `mselAnchor` (se outro código trocar `sel`, a seleção múltipla some sozinha). Use `setSelection(ids)` pra trocar.
+- `del()`, `rippleDel()` (fecha o buraco na mesma trilha e puxa junto o áudio separado `aSep`), `dup()`, `copySel()`, `pasteSel()` (cola no cursor, na mesma trilha se estiver livre), `sepAudio()` / `joinAudio()`.
+- Velocidade: `setSpeed(c,v)` (0,1× a 10×, limita pela duração da mídia e empurra os clipes seguintes na trilha principal). `keepPitch` liga a correção de tom: no preview com `preservesPitch` e na exportação com `wsola()` (time-stretch).
