@@ -67,6 +67,10 @@ Num clipe de vídeo ou foto, abra **Remover fundo (IA)** e clique em **Analisar 
 - **Rotação 3D** em vídeos e fotos: inclinar, deitar, virar carta, girar sem parar, aproximar e perspectiva, com keyframes.
 - **Reduzir ruído (IA)** no clipe de áudio ou vídeo: tira chiado e barulho de fundo da voz (Leve, Média ou Forte). Funciona sem internet.
 
+## Reenquadrar pra vertical
+
+O botão **Reenquadrar** (barra da timeline) transforma um vídeo horizontal em 9:16, 4:5 ou 1:1 e cria uma "câmera" que segue a pessoa (com IA) ou o movimento, sem bordas pretas. Escolha se a câmera é suave, normal ou ágil. Depois dá pra ajustar os keyframes de X à mão.
+
 ## Próximos passos planejados
 
 - Efeitos na placa de vídeo (WebGL) pra chroma key e LUTs mais leves

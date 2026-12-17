@@ -240,6 +240,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:5px;padding:1
     <button id="keyB" title="Keyframe em tudo (K)"><svg class="i" viewBox="0 0 24 24"><path d="m12 3 9 9-9 9-9-9z"/></svg>Keyframe</button>
     <button id="mkB" title="Marcador de batida (M)"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12v12l-6 6-6-6z"/></svg>Marcador</button>
     <button id="snapB" class="on" title="Ímã: grudar nas bordas e marcadores"><svg class="i" viewBox="0 0 24 24"><path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4z"/></svg>Ímã</button>
+    <button id="rfB" title="Ajuste automático pra vertical: segue a pessoa"><svg class="i" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M3 8v8M21 8v8"/><circle cx="12" cy="10" r="2"/></svg>Reenquadrar</button>
     <button id="trkB" title="Adicionar trilha"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h12M3 12h12M3 18h8M19 14v6M16 17h6"/></svg>Trilha</button>
     <span class="sp"></span>
     <label class="zoom"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="range" id="zoom" min="8" max="200" value="60" aria-label="Zoom da timeline"></label>
@@ -967,7 +968,7 @@ $('#snapB').onclick=e=>{magnet=!magnet;e.currentTarget.classList.toggle('on',mag
 $('#trkB').onclick=()=>{box.innerHTML=`<h2>Nova trilha</h2><p>Trilhas de cima aparecem na frente das de baixo.</p><div class="btns"><button data-nt="V">Vídeo</button><button data-nt="A">Áudio</button><button data-nt="T">Texto e elementos</button></div><div class="btns"><button id="xC">Fechar</button></div>`;ovl.classList.add('on');$('#xC').onclick=closeBox;box.querySelectorAll('[data-nt]').forEach(b=>b.onclick=()=>{commit(()=>{selTrack=addTrack(b.dataset.nt);sel=null});closeBox();showTab('props')})};
 $('#undo').onclick=undo;$('#redo').onclick=redo;
 function setAspect(a){aspect=ASP[a]?a:'16:9';const[w,h]=ASP[aspect];cv.width=w;cv.height=h;$('#aspect').value=aspect}
-$('#aspect').onchange=e=>{const s=snap();setAspect(e.target.value);push(s)};
+$('#aspect').onchange=e=>{const was=ASP[aspect],s=snap();setAspect(e.target.value);push(s);const nw=ASP[aspect];if(was[0]>was[1]&&nw[1]>nw[0]&&clips.some(isVis))toast('Dica: use "Reenquadrar" pra câmera seguir a pessoa')};
 document.addEventListener('keydown',e=>{
   if(live&&(e.key==='Enter'||e.key==='Escape')&&!e.target.matches('textarea')){e.preventDefault();e.key==='Enter'?liveMark():liveStop();return}
   if(e.key==='Escape'&&picking){picking=false;cv.classList.remove('pick');return}
@@ -1300,6 +1301,100 @@ async function autoCaptions(){
   }catch(e){autoRun='';const m=String(e.message||e);autoMsg(/fetch|network|Failed to load|ERR_/i.test(m)?'Não consegui baixar o modelo. Confira a internet (ela só é necessária na primeira vez de cada modelo).':'Deu erro: '+m,0);console.error(e)}
   finally{autoRun='';const b=$('#aGo');b&&(b.disabled=false)}
 }
+/* ---------- ajuste automático pra vertical (reenquadrar) ---------- */
+let rfRun=null;
+function rfMsg(t,p){const m=$('#rfMsg');m&&(m.textContent=t);const b=$('#rfBar');b&&p!=null&&(b.style.width=Math.round(p*100)+'%')}
+function centroid(mask,w,h){let sx=0,sy=0,sw=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){const a=mask[y*w+x]/255,q=a*a;sx+=q*x;sy+=q*y;sw+=q}return sw>w*h*.01?{u:(sx/sw+.5)/w,v:(sy/sw+.5)/h,a:sw/(w*h)}:null}
+function motionC(cur,prev,w,h){if(!prev)return null;let sx=0,sy=0,sw=0;for(let i=0;i<cur.length;i++){const d=Math.abs(cur[i]-prev[i]);if(d>18){const q=d*d;sx+=q*(i%w);sy+=q*Math.floor(i/w);sw+=q}}return sw>0&&sw>w*h*400?{u:(sx/sw+.5)/w,v:(sy/sw+.5)/h,a:0}:null}
+function smoothPath(u,alpha,dead){
+  const n=u.length;if(!n)return[];
+  const med=u.map((_,i)=>{const w=u.slice(Math.max(0,i-2),i+3).sort((a,b)=>a-b);return w[w.length>>1]});
+  const f=[...med];for(let i=1;i<n;i++)f[i]=f[i-1]+(med[i]-f[i-1])*alpha;
+  for(let i=n-2;i>=0;i--)f[i]=f[i+1]+(f[i]-f[i+1])*alpha;
+  const out=[f[0]];for(let i=1;i<n;i++){const d=f[i]-out[i-1];out.push(Math.abs(d)<dead?out[i-1]:out[i-1]+d)}
+  return out;
+}
+function simplify(pts,tol){if(pts.length<3)return pts;const keep=[pts[0]];let a=0;
+  for(let i=2;i<pts.length;i++){const[t0,v0]=pts[a],[t1,v1]=pts[i];let ok=true;for(let j=a+1;j<i;j++){const[tj,vj]=pts[j],vi=v0+(v1-v0)*(tj-t0)/(t1-t0||1);if(Math.abs(vi-vj)>tol){ok=false;break}}if(!ok){keep.push(pts[i-1]);a=i-1}}
+  keep.push(pts[pts.length-1]);return keep}
+async function analyzeTrack(c,useAI,afps,onp){
+  const m=mOf(c);if(!m||m.missing)return null;const isImg=c.kind==='image';
+  let el=m.img,v=null;
+  if(!isImg){v=document.createElement('video');v.muted=true;v.preload='auto';v.src=m.url;await new Promise(r=>{v.addEventListener('loadeddata',r,{once:true});setTimeout(r,8000)});el=v}
+  const W0=isImg?m.img.naturalWidth:v.videoWidth,H0=isImg?m.img.naturalHeight:v.videoHeight;if(!W0)return null;
+  const ka=Math.min(1,256/Math.max(W0,H0)),aw=Math.max(2,Math.round(W0*ka)),ah=Math.max(2,Math.round(H0*ka));
+  const km=Math.min(1,64/Math.max(W0,H0)),mw=Math.max(2,Math.round(W0*km)),mh=Math.max(2,Math.round(H0*km));
+  const ga=document.createElement('canvas');ga.width=aw;ga.height=ah;const gx=ga.getContext('2d',{willReadFrequently:true});
+  const gm=document.createElement('canvas');gm.width=mw;gm.height=mh;const mx=gm.getContext('2d',{willReadFrequently:true});
+  const ls=[];if(isImg)ls.push(0);else{for(let l=0;l<c.dur;l+=1/afps)ls.push(+l.toFixed(3));ls.push(c.dur)}
+  const out=[];let prev=null,ai=useAI;
+  for(let i=0;i<ls.length;i++){
+    if(rfRun?.cancel)break;const l=ls[i];
+    if(v)await seekEl(v,clamp(src(c,l),0,(m.dur||1e9)-.04));
+    mx.drawImage(el,0,0,mw,mh);const d=mx.getImageData(0,0,mw,mh).data,g=new Uint8Array(mw*mh);for(let j=0;j<g.length;j++)g[j]=(d[j*4]*3+d[j*4+1]*6+d[j*4+2])/10;
+    let p=null;
+    if(ai){try{gx.drawImage(el,0,0,aw,ah);const data=gx.getImageData(0,0,aw,ah).data;const r=await segCall('frame',{data,w:aw,h:ah,ow:mw,oh:mh},[data.buffer]);p=centroid(r.mask,mw,mh)}catch(e){ai=false}}
+    if(!p)p=motionC(g,prev,mw,mh);
+    prev=g;out.push({l,p});onp&&onp((i+1)/ls.length);
+  }
+  if(v){v.removeAttribute('src');v.load()}
+  let last={u:.5,v:.5};const filled=out.map(o=>{if(o.p)last=o.p;return{l:o.l,u:last.u,v:last.v,ok:!!o.p}});
+  const firstOk=filled.find(o=>o.ok);if(firstOk)for(const o of filled){if(o.ok)break;o.u=firstOk.u;o.v=firstOk.v}
+  return{pts:filled,W0,H0,ai,found:filled.some(o=>o.ok)};
+}
+function applyTrack(c,tr,smooth){
+  const W=cv.width,H=cv.height,{W0,H0}=tr,sc=val(c,'scale',0)||1,k=Math.max(W/W0,H/H0)*Math.max(1,sc),dw=W0*k,dh=H0*k;
+  const al={suave:.12,normal:.28,agil:.55}[smooth]||.28,dead={suave:.04,normal:.02,agil:.008}[smooth]||.02;
+  const us=smoothPath(tr.pts.map(p=>p.u),al,dead),vs=smoothPath(tr.pts.map(p=>p.v),al,dead);
+  const limX=Math.max(0,(dw-W)/2/W*100),limY=Math.max(0,(dh-H)/2/H*100);
+  const xs=tr.pts.map((p,i)=>[p.l,+clamp(dw*(.5-us[i])/W*100,-limX,limX).toFixed(2)]),ys=tr.pts.map((p,i)=>[p.l,+clamp(dh*(.5-vs[i])/H*100,-limY,limY).toFixed(2)]);
+  c.fit='cover';c.kf=c.kf||{};delete c.kf.x;delete c.kf.y;
+  const sx=simplify(xs,.6),sy=simplify(ys,.6);
+  if(sx.length>1&&new Set(sx.map(p=>p[1])).size>1)c.kf.x=sx;else c.x=sx[0]?.[1]||0;
+  if(limY>0&&sy.length>1&&new Set(sy.map(p=>p[1])).size>1)c.kf.y=sy;else c.y=limY>0?(sy[0]?.[1]||0):0;
+  return c.kf.x?c.kf.x.length:0;
+}
+function rfModal(){
+  pause();const c=byId(sel),one=c&&isVis(c);
+  let o={};try{o=JSON.parse(localStorage.getItem('recorte:rf')||'{}')}catch(e){}
+  const curV=ASP[aspect][1]>=ASP[aspect][0];
+  box.innerHTML=`<h2>Ajuste automático pra vertical</h2><p>Encontra a pessoa (ou o que se mexe) em cada momento e move o enquadramento pra ela ficar sempre na tela, sem bordas pretas.</p>
+  <label>Formato final<select id="rfA"><option value="9:16">9:16 (Reels, TikTok, Shorts)</option><option value="4:5">4:5 (feed do Instagram)</option><option value="1:1">1:1 (quadrado)</option>${curV?`<option value="keep">Manter o atual (${aspect})</option>`:''}</select></label>
+  <label>Quais clipes<select id="rfC"><option value="all">Todos os vídeos e fotos das trilhas de vídeo</option>${one?`<option value="sel" ${o.scope==='sel'?'selected':''}>Só o selecionado (${esc(c.name)})</option>`:''}</select></label>
+  <label>Movimento da câmera<select id="rfS"><option value="suave">Suave (estilo cinema)</option><option value="normal">Normal</option><option value="agil">Ágil (acompanha rápido)</option></select></label>
+  ${N?`<label class="ck"><input type="checkbox" id="rfI" ${o.ai===false?'':'checked'}> Usar IA pra achar a pessoa (baixa ~25 MB na primeira vez)</label>`:''}
+  <div class="bar"><i id="rfBar"></i></div><p id="rfMsg"></p>
+  <div class="btns"><button id="xC">Fechar</button><button class="pri" id="rfGo">Reenquadrar</button></div>`;
+  ovl.classList.add('on');$('#xC').onclick=()=>{if(rfRun)rfRun.cancel=true;closeBox()};
+  $('#rfA').value=o.asp&&(o.asp!=='keep'||curV)?o.asp:(curV?'keep':'9:16');$('#rfS').value=o.smooth||'normal';
+  $('#rfGo').onclick=runReframe;
+}
+async function runReframe(){
+  if(rfRun)return;const asp=$('#rfA').value,scope=$('#rfC').value,smooth=$('#rfS').value,useAI=!!$('#rfI')?.checked;
+  try{localStorage.setItem('recorte:rf',JSON.stringify({asp,scope,smooth,ai:useAI}))}catch(e){}
+  const list=(scope==='sel'?[byId(sel)]:clips.filter(c=>isVis(c)&&trOf(c).k==='V'&&!trOf(c).lock)).filter(c=>c&&!mOf(c)?.missing);
+  if(!list.length){rfMsg('Não tem vídeo nem foto pra reenquadrar.');return}
+  rfRun={cancel:false};$('#rfGo').disabled=true;const s0=snap();
+  try{
+    let ai=useAI;
+    if(ai){rfMsg('Carregando a IA…',0);try{let fake=false;try{fake=localStorage.getItem('recorte:segfake')==='1'}catch(e){}await segCall('load',{fake})}catch(e){ai=false;toast('Sem a IA agora: vou seguir o movimento da imagem')}}
+    if(asp!=='keep')setAspect(asp);
+    let done=0,keys=0,lost=0;
+    for(const c of list){
+      const tr=await analyzeTrack(c,ai,5,p=>rfMsg(`Analisando ${c.name} (${done+1} de ${list.length})…`,(done+p)/list.length));
+      if(rfRun.cancel)break;
+      if(tr){keys+=applyTrack(c,tr,smooth);if(!tr.found)lost++}
+      done++;
+    }
+    if(rfRun.cancel){restore(s0);rfMsg('Cancelado.',0);return}
+    push(s0);all();
+    rfMsg(`Pronto! ${done} clipe${done>1?'s':''} reenquadrado${done>1?'s':''}${keys?` com ${keys} pontos de câmera`:''}.${lost?` Em ${lost} não achei pessoa nem movimento: ficou centralizado.`:''} Dá pra ajustar os keyframes de X à mão.`,1);
+    toast('Reenquadrado');
+  }catch(e){restore(s0);rfMsg('Deu erro: '+(e.message||e),0);console.error(e)}
+  finally{rfRun=null;const b=$('#rfGo');b&&(b.disabled=false)}
+}
+$('#rfB').onclick=rfModal;
+
 /* ---------- redução de ruído (RNNoise) ---------- */
 let dnWk=null,dnId=0,dnRun=null;const dnWait={};
 function dnCall(data){if(!dnWk){dnWk=new Worker('./denoise-worker.js',{type:'module'});dnWk.onmessage=e=>{const d=e.data;

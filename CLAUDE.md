@@ -51,3 +51,7 @@ Editor de vídeo em Electron. O dono do projeto fala português; responda e escr
 ## Redução de ruído
 - `app/denoise-worker.js` com RNNoise (`app/vendor/rnnoise/rnnoise.js`, WASM embutido, funciona offline). Áudio mono 48 kHz em quadros de 480; o RNNoise atrasa 960 amostras (20 ms) e o worker compensa. `wet` = força (0,5 / 0,8 / 1).
 - `denoiseClip(c,wet)` gera uma mídia nova `(sem ruído)` em WAV (salva no IndexedDB), troca o `mid` do clipe de áudio (guarda o original em `dnFrom`) ou, num vídeo, separa o áudio já limpo. `undoDenoise(c)` volta.
+
+## Reenquadrar (ajuste automático pra vertical)
+- Botão "Reenquadrar" na barra da timeline → `rfModal()` / `runReframe()`. Troca o formato (9:16, 4:5, 1:1 ou mantém), e pra cada vídeo/foto das trilhas V: `analyzeTrack()` amostra 5 quadros/s, acha o centro da pessoa pela máscara do MODNet (`segCall`, mesmo worker da remoção de fundo, máscara 64 px) ou, sem IA, pelo centro do movimento entre quadros (`motionC`).
+- `applyTrack()` suaviza (mediana + média exponencial ida e volta + zona morta conforme "Suave/Normal/Ágil"), converte pra `x`/`y` em % com limite pra nunca mostrar borda preta (fit `cover`), simplifica os pontos e grava em `c.kf.x` (e `c.kf.y` se o vídeo for mais alto que a tela). Tudo num único passo de desfazer.
