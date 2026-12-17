@@ -58,6 +58,10 @@ Cada cena aceita **vários objetos** (lista "Objetos na cena": texto, forma, mod
 
 No botão **Legendas**, use **Gerar legenda automática**. O Whisper escuta o áudio do projeto (ou só do clipe selecionado) e cria as legendas com o tempo certo, no estilo escolhido. Roda no seu PC: cada modelo é baixado uma vez (Rápido ~100 MB, Equilibrado ~300 MB, Máximo ~1 GB, que precisa de placa de vídeo) e depois funciona sem internet.
 
+## Remover fundo (IA)
+
+Num clipe de vídeo ou foto, abra **Remover fundo (IA)** e clique em **Analisar e remover fundo**. O Recorte analisa o clipe uma vez (o modelo de ~25 MB é baixado na primeira vez) e guarda o resultado. Depois ajuste borda, dureza e suavização, ou use "Inverter" pra apagar a pessoa e deixar o fundo. Com "Fundo: Desfocado" vira um retrato; com outro vídeo numa trilha de baixo, troca o cenário.
+
 ## Próximos passos planejados
 
 - Efeitos na placa de vídeo (WebGL) pra chroma key e LUTs mais leves

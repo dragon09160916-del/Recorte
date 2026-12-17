@@ -38,3 +38,9 @@ Editor de vídeo em Electron. O dono do projeto fala português; responda e escr
 - Seleção: `sel` é o clipe principal e `msel` (Set) guarda os outros. `selIds()` devolve todos; `msel` só vale enquanto `sel` for igual a `mselAnchor` (se outro código trocar `sel`, a seleção múltipla some sozinha). Use `setSelection(ids)` pra trocar.
 - `del()`, `rippleDel()` (fecha o buraco na mesma trilha e puxa junto o áudio separado `aSep`), `dup()`, `copySel()`, `pasteSel()` (cola no cursor, na mesma trilha se estiver livre), `sepAudio()` / `joinAudio()`.
 - Velocidade: `setSpeed(c,v)` (0,1× a 10×, limita pela duração da mídia e empurra os clipes seguintes na trilha principal). `keepPitch` liga a correção de tom: no preview com `preservesPitch` e na exportação com `wsola()` (time-stretch).
+
+## Remover fundo (IA)
+- `app/seg-worker.js`: MODNet (`Xenova/modnet`, recorte de pessoas, Apache 2.0) via Transformers.js. Recebe quadros RGBA (até 512 px) e devolve máscara Uint8 (até 384 px).
+- `analyzeSeg(c)` analisa o trecho usado do clipe em `bgrFps` quadros/s (10, 15 ou 30) e guarda em `segs[mediaId] = {fps,w,h,frames:{indice: Uint8Array}}`, salvo no IndexedDB como `seg:<mediaId>`. Dá pra parar e continuar.
+- `applySeg(c,im,sw,sh)` acha a máscara pelo tempo de origem (`src(c,l)*fps`), mistura as duas mais próximas, aplica a curva de borda e dureza (`bgrE`, `bgrH`, `bgrI` inverte), suaviza (`bgrF`) e recorta com `destination-in`.
+- Modo de teste sem modelo: `localStorage['recorte:segfake']='1'` faz o worker devolver uma elipse.
