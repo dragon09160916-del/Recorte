@@ -55,3 +55,10 @@ Editor de vídeo em Electron. O dono do projeto fala português; responda e escr
 ## Reenquadrar (ajuste automático pra vertical)
 - Botão "Reenquadrar" na barra da timeline → `rfModal()` / `runReframe()`. Troca o formato (9:16, 4:5, 1:1 ou mantém), e pra cada vídeo/foto das trilhas V: `analyzeTrack()` amostra 5 quadros/s, acha o centro da pessoa pela máscara do MODNet (`segCall`, mesmo worker da remoção de fundo, máscara 64 px) ou, sem IA, pelo centro do movimento entre quadros (`motionC`).
 - `applyTrack()` suaviza (mediana + média exponencial ida e volta + zona morta conforme "Suave/Normal/Ágil"), converte pra `x`/`y` em % com limite pra nunca mostrar borda preta (fit `cover`), simplifica os pontos e grava em `c.kf.x` (e `c.kf.y` se o vídeo for mais alto que a tela). Tudo num único passo de desfazer.
+
+## Efeitos de voz e equalizador
+- `app/fx-worklet.js`: AudioWorkletProcessor `recorte-voz` (params `pitch` razão, `robot` modulação em anel 55 Hz, `dist` tanh). Tom por linha de atraso com 2 leituras defasadas e janela Hann (não muda a velocidade).
+- `buildFx(ctx,c,wk)`: worklet (se `needW`) → filtro de banda (`BAND` tel/radio/mega) → EQ (lowshelf 220, peaking 1500, highshelf 5000; `eqL/eqM/eqH` dB) → seco + eco (`DelayNode`, feedback 0.42, `vfxE`/`vfxEt`) + reverb (`ConvolverNode`, impulso de ruído com semente, `vfxR`/`vfxRs`).
+- Preview: `ensureFx(c)` no `sync` religa `gains[id]` → cadeia → `master`; só reconstrói quando `fxSig` muda. Worklet carregado 1× por contexto (`fxReady`).
+- Exportação: `mixAudio(T,onp,raw,noFx)` usa a mesma `buildFx` no OfflineAudioContext. Legenda automática usa `noFx=true`.
+- Presets em `VFX`; o botão aplica `VFX0` + valores do preset, mantendo o EQ.

@@ -71,6 +71,10 @@ Num clipe de vídeo ou foto, abra **Remover fundo (IA)** e clique em **Analisar 
 
 O botão **Reenquadrar** (barra da timeline) transforma um vídeo horizontal em 9:16, 4:5 ou 1:1 e cria uma "câmera" que segue a pessoa (com IA) ou o movimento, sem bordas pretas. Escolha se a câmera é suave, normal ou ágil. Depois dá pra ajustar os keyframes de X à mão.
 
+## Efeitos de voz
+
+Selecione um clipe de áudio ou vídeo e abra **Efeitos de voz**: presets (eco, caverna, sala, estádio, robô, rádio, telefone, megafone, monstro, voz grossa/fina, esquilo, alien) e controles de tom, robô, distorção, eco e reverb. O **Equalizador** ajusta grave/médio/agudo. O que você ouve no preview é o que sai no vídeo.
+
 ## Próximos passos planejados
 
 - Efeitos na placa de vídeo (WebGL) pra chroma key e LUTs mais leves
