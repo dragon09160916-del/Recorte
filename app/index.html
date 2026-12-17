@@ -799,7 +799,7 @@ function warpInit(){
   const sh=(t,src)=>{const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);return o};
   const pr=gl.createProgram();
   gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec2 a;uniform mat4 M;uniform vec2 S,Z;uniform float D;varying vec2 uv;void main(){vec4 p=M*vec4(a*Z,0.,1.);uv=a+.5;gl_Position=vec4(p.x*D/(S.x*.5),-p.y*D/(S.y*.5),0.,max(1.,D-p.z));}'));
-  gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,'precision mediump float;uniform sampler2D T;uniform float Sh;varying vec2 uv;void main(){vec4 c=texture2D(T,uv);gl_FragColor=vec4(c.rgb*Sh,c.a);}'));
+  gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,'precision mediump float;uniform sampler2D T;uniform float Sh,Fx;varying vec2 uv;void main(){vec4 c=texture2D(T,vec2(Fx>.5?1.-uv.x:uv.x,uv.y));gl_FragColor=vec4(c.rgb*Sh,c.a);}'));
   gl.linkProgram(pr);gl.useProgram(pr);
   const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-.5,-.5,.5,-.5,-.5,.5,.5,.5]),gl.STATIC_DRAW);
   const la=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(la);gl.vertexAttribPointer(la,2,gl.FLOAT,false,0,0);
@@ -807,11 +807,12 @@ function warpInit(){
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
   const L=n=>gl.getUniformLocation(pr,n);
   const F=document.createElement('canvas'),fx=F.getContext('2d');
-  return{c,gl,u:{M:L('M'),S:L('S'),Z:L('Z'),D:L('D'),Sh:L('Sh')},F,fx};
+  return{c,gl,u:{M:L('M'),S:L('S'),Z:L('Z'),D:L('D'),Sh:L('Sh'),Fx:L('Fx')},F,fx};
 }
 function has3D(c,l){return !!(val(c,'r3x',l)||val(c,'r3y',l)||val(c,'z3',l)||c.spinY)}
 // desenha a camada (vídeo/foto com máscara, filtro e borda) num quadro plano e gira ele em 3D
-function warp(c,l,cx,cy,rot,dw,dh,drawLocal){
+// two: dos dois lados (texto/elemento ficam legíveis de costas, em vez de espelhados)
+function warp(c,l,cx,cy,rot,dw,dh,drawLocal,two=false){
   if(!WG)WG=warpInit();if(!WG)return null;
   const W=cv.width,H=cv.height,{gl,F,fx}=WG,s=Math.min(1,1600/Math.max(dw,dh)),fw=Math.max(2,Math.round(dw*s)),fh=Math.max(2,Math.round(dh*s));
   if(F.width!==fw||F.height!==fh){F.width=fw;F.height=fh}
@@ -825,7 +826,7 @@ function warp(c,l,cx,cy,rot,dw,dh,drawLocal){
   const Rx=[1,0,0,0, 0,cxx,sx,0, 0,-sx,cxx,0, 0,0,0,1],Ry=[cy2,0,-sy,0, 0,1,0,0, sy,0,cy2,0, 0,0,0,1],Rz=[cz,sz,0,0, -sz,cz,0,0, 0,0,1,0, 0,0,0,1],T=[1,0,0,0, 0,1,0,0, 0,0,1,0, cx-W/2,cy-H/2,tz,1];
   const mul=(a,b)=>{const o=new Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++){let v=0;for(let k=0;k<4;k++)v+=a[k*4+j]*b[i*4+k];o[i*4+j]=v}return o};
   const M=mul(T,mul(Rz,mul(Ry,Rx))),nz=Math.abs(M[10]);
-  gl.uniformMatrix4fv(WG.u.M,false,new Float32Array(M));gl.uniform2f(WG.u.S,W,H);gl.uniform2f(WG.u.Z,dw,dh);gl.uniform1f(WG.u.D,D);gl.uniform1f(WG.u.Sh,c.r3s?.55+.45*nz:1);
+  gl.uniformMatrix4fv(WG.u.M,false,new Float32Array(M));gl.uniform2f(WG.u.S,W,H);gl.uniform2f(WG.u.Z,dw,dh);gl.uniform1f(WG.u.D,D);gl.uniform1f(WG.u.Sh,c.r3s?.55+.45*nz:1);gl.uniform1f(WG.u.Fx,two&&M[10]<0?1:0);
   gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   return WG.c;
 }
@@ -839,8 +840,25 @@ function shapePath(X,ty,s,filled){X.beginPath();
     case'balao':rr(-s*.5,-s*.32,s,s*.5,s*.12,X);X.moveTo(-s*.2,s*.17);X.lineTo(-s*.32,s*.38);X.lineTo(-s*.02,s*.17);break;
     case'risco':X.moveTo(-s*.5,0);for(let i=1;i<=8;i++)X.quadraticCurveTo(-s*.5+(i-.5)*s/8,(i%2?-1:1)*s*.06,-s*.5+i*s/8,0);break;
   }}
-function drawShape(c,sc){const s=Math.min(cv.width,cv.height)*.3*sc,lw=c.sw*s/120;shapePath(ctx,c.sh,s);ctx.lineJoin='round';ctx.lineCap='round';
-  if(c.sh==='anel'||c.sh==='risco'||!c.fill){ctx.lineWidth=c.sh==='risco'?lw*2.2:lw*1.4;ctx.strokeStyle=c.color;ctx.stroke()}else{ctx.fillStyle=c.color;ctx.fill();if(c.stroke){ctx.lineWidth=lw;ctx.strokeStyle='#000';ctx.stroke()}}}
+function drawShape(c,sc,X=ctx){const s=Math.min(cv.width,cv.height)*.3*sc,lw=c.sw*s/120;shapePath(X,c.sh,s);X.lineJoin='round';X.lineCap='round';
+  if(c.sh==='anel'||c.sh==='risco'||!c.fill){X.lineWidth=c.sh==='risco'?lw*2.2:lw*1.4;X.strokeStyle=c.color;X.stroke()}else{X.fillStyle=c.color;X.fill();if(c.stroke){X.lineWidth=lw;X.strokeStyle='#000';X.stroke()}}}
+// tamanho do quadro que contém o elemento (pra girar em 3D)
+const shapeBox=(c,sc)=>{const s=Math.min(cv.width,cv.height)*.3*sc;return 2.5*s+c.sw*s/40}
+function drawText(c,sc,lr,X){
+  const W=cv.width,H=cv.height;X.save();X.scale(sc,sc);
+  const px=c.size*Math.min(W,H)/100;X.font=`${c.bold?800:500} ${px}px "${c.font}",sans-serif`;X.textAlign='center';X.textBaseline='middle';
+  let txt=c.text;if(c.anim==='digita')txt=txt.slice(0,Math.ceil(txt.length*clamp(lr/Math.min(1.2,c.dur*.6),0,1)));
+  const lines=txt.split('\n'),lh=px*1.2,hh=c.text.split('\n').length*lh;
+  if(c.box){const w=Math.max(...c.text.split('\n').map(s=>X.measureText(s).width))+px*.8;X.fillStyle=c.boxc;rr(-w/2,-hh/2-px*.25,w,hh+px*.5,px*.3,X);X.fill()}
+  lines.forEach((s,i)=>{const y=-hh/2+lh*(i+.5);if(c.stroke){X.lineWidth=px*.14;X.strokeStyle='#000';X.lineJoin='round';X.strokeText(s,0,y)}X.fillStyle=c.color;X.fillText(s,0,y)});
+  X.restore();
+}
+// tamanho do texto sem escala (pra montar o quadro da rotação 3D)
+function textBox(c){
+  const W=cv.width,H=cv.height,px=c.size*Math.min(W,H)/100;ctx.save();ctx.font=`${c.bold?800:500} ${px}px "${c.font}",sans-serif`;
+  const w=Math.max(...c.text.split('\n').map(s=>ctx.measureText(s).width));ctx.restore();
+  return{w:w+px*1.2,h:c.text.split('\n').length*px*1.2+px*.9};
+}
 function drawCap(c){
   const W=cv.width,H=cv.height,S=P.cap,px=S.size*Math.min(W,H)/100,l=t-c.start;
   ctx.translate(W/2,H/2+S.y*H/100);
@@ -891,14 +909,15 @@ function drawClip(c,m,tail){
       if(c.kind==='scene3d'){
         if(R3){const im=R3.frame(c.id,sceneCfg(c),list3(c,l),camSt(c,l),W,H);if(im){ctx.drawImage(im,-W*sc/2,-H*sc/2,W*sc,H*sc);if(c.blm3>0){ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=Math.min(1,a*c.blm3);for(const k of[1,.35]){ctx.filter=`brightness(${(.5/Math.max(.05,c.blt3)).toFixed(3)}) contrast(3) blur(${(c.blr3*k*PXK()).toFixed(1)}px)`;ctx.drawImage(im,-W*sc/2,-H*sc/2,W*sc,H*sc)}ctx.restore()}}else if(R3.error(c.id)&&!c._errShown){c._errShown=1;toast('3D: '+R3.error(c.id))}}else ensure3D();
       }
-      else if(c.kind==='shape')drawShape(c,sc);
-      else if(c.kind==='text'){
-        ctx.scale(sc,sc);
-        const px=c.size*Math.min(W,H)/100;ctx.font=`${c.bold?800:500} ${px}px "${c.font}",sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
-        let txt=c.text;if(c.anim==='digita')txt=txt.slice(0,Math.ceil(txt.length*clamp(lr/Math.min(1.2,c.dur*.6),0,1)));
-        const lines=txt.split('\n'),lh=px*1.2,hh=c.text.split('\n').length*lh;
-        if(c.box){const w=Math.max(...c.text.split('\n').map(s=>ctx.measureText(s).width))+px*.8;ctx.fillStyle=c.boxc;rr(-w/2,-hh/2-px*.25,w,hh+px*.5,px*.3);ctx.fill()}
-        lines.forEach((s,i)=>{const y=-hh/2+lh*(i+.5);if(c.stroke){ctx.lineWidth=px*.14;ctx.strokeStyle='#000';ctx.lineJoin='round';ctx.strokeText(s,0,y)}ctx.fillStyle=c.color;ctx.fillText(s,0,y)});
+      else if(c.kind==='shape'||c.kind==='text'){
+        const w3=has3D(c,l)&&(()=>{
+          // gira em 3D: desenha num quadro do tamanho do texto/elemento e inclina com a placa de vídeo
+          let bw,bh;if(c.kind==='shape'){bw=bh=shapeBox(c,sc)}else{const b=textBox(c);bw=b.w*sc;bh=b.h*sc}
+          const tx=W/2+val(c,'x',l)*W/100+(m?.tx||0)*W,ty=H/2+val(c,'y',l)*H/100+(m?.ty||0)*H+(c.anim==='sobe'&&lr<.5?(1-lr/.5)**2*H*.08:0);
+          return warp(c,l,tx,ty,val(c,'rot',l)+(m?.rot||0),bw,bh,X=>c.kind==='shape'?drawShape(c,sc,X):drawText(c,sc,lr,X),true);
+        })();
+        if(w3){ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(w3,0,0,W,H)}
+        else if(c.kind==='shape')drawShape(c,sc);else drawText(c,sc,lr,ctx);
       }else if(e){
         const k=(c.fit==='cover'?Math.max(W/sw,H/sh):Math.min(W/sw,H/sh))*sc,dw=sw*k,dh=sh*k;
         const gim=gxNeed(c)?gxProc(c,e,sw,sh,dw):null;
@@ -1231,12 +1250,13 @@ function renderProps(){
   if(c.kind==='scene3d')h+=props3(c);
   if(c.kind==='text')h+=G2('txt','Conteúdo',`<textarea data-k="text" aria-label="Texto">${esc(c.text)}</textarea><div class="rw w" style="margin-top:8px"><span>Fonte</span><select data-k="font">${fontOpts(c.font)}</select></div>${R('size','Tamanho',3,30,.5)}${COL('color','Cor')}<div class="tgl"><button data-b="bold" class="${c.bold?'on':''}">Negrito</button><button data-b="stroke" class="${c.stroke?'on':''}">Contorno</button><button data-b="box" class="${c.box?'on':''}">Fundo</button></div>${c.box?`<div style="height:8px"></div>${COL('boxc','Cor do fundo')}`:''}`);
   if(c.kind==='shape')h+=G2('shp','Forma',`<div class="chips t">${Object.entries(SHP).map(([k,n])=>`<button data-shp="${k}" class="${c.sh===k?'on':''}">${n}</button>`).join('')}</div><div style="height:10px"></div>${COL('color','Cor')}${R('sw','Espessura',2,30,1)}<div class="tgl"><button data-b="fill" class="${c.fill?'on':''}">Preenchido</button><button data-b="stroke" class="${c.stroke?'on':''}">Contorno preto</button></div>`);
+  const r3mG=()=>G2('r3m','Rotação 3D',`<div class="tgl"><button data-r3p="esq">Inclinar ◀</button><button data-r3p="dir">Inclinar ▶</button><button data-r3p="deit">Deitar</button></div><div class="tgl"><button data-r3p="carta">Virar carta</button><button data-r3p="gira">Girar sem parar</button><button data-r3p="zero">Zerar</button></div><div style="height:10px"></div>${R('r3y','Girar Y',-180,180,1)}${R('r3x','Girar X',-180,180,1)}${R('z3','Aproximar',-100,80,1)}${R('persp','Perspectiva',15,100,1)}${R('spinY','Giro auto',-360,360,5)}<div class="tgl"><button data-b="r3s" class="${c.r3s?'on':''}">Sombreamento ${c.r3s?'ligado':'desligado'}</button></div><p class="note" style="margin-top:8px">Os giros e o "Aproximar" aceitam keyframe ◆ pra animar. "Virar carta" cria a animação a partir do cursor.</p>`);
   if(c.kind==='text'||c.kind==='shape')h+=G2('anim','Animação de entrada',`<div class="tgl">${[['none','Nenhuma'],['pop','Pop'],['sobe','Subir']].concat(c.kind==='text'?[['digita','Digitar']]:[]).map(([v,n])=>`<button data-anim="${v}" class="${c.anim===v?'on':''}">${n}</button>`).join('')}</div>`);
   if(snd){const m=mOf(c),orig=c.dur*c.speed;h+=G2('vel','Velocidade',`<div class="chips t">${[.25,.5,.75,1,1.5,2,3,4].map(v=>`<button data-spd="${v}" class="${Math.abs(c.speed-v)<.001&&c.ramp==='none'?'on':''}">${v}×</button>`).join('')}</div><div style="height:10px"></div>${R('speed','Personalizada',.1,10,.05)}<div class="rw w"><span>Curva</span><select data-k="ramp">${optsOf(RAMP,c.ramp)}</select></div><div class="tgl"><button data-b="keepPitch" class="${c.keepPitch!==false?'on':''}" ${c.ramp!=='none'?'disabled':''}>${c.keepPitch!==false?'Mantendo o tom da voz':'Tom muda com a velocidade'}</button></div><p class="note" style="margin-top:8px">${c.ramp!=='none'?'Com curva, o tom do som acompanha a velocidade. ':''}Trecho original de ${orig.toFixed(1)}s, agora com ${c.dur.toFixed(1)}s na timeline.${c.track===mainIdx()?' Os clipes depois dele na trilha principal andam junto.':''}</p>`)}
   if(canTr(c)){const pv=prevOf(c);h+=G2('tr','Transição de entrada',pv?`<div class="chips t">${Object.entries(TRN).map(([k,n])=>`<button data-tr="${k}" class="${c.tr===k?'on':''}">${n}</button>`).join('')}</div><div style="height:10px"></div>${c.tr!=='none'?R('trd','Duração',.2,Math.max(.3,Math.min(2,c.dur,pv.dur)),.1):''}<div class="tgl"><button data-trall="1">Usar em todos os cortes</button></div>`:'<p class="note">Encoste este clipe no fim de outro na mesma trilha pra usar transição.</p>','trG')}
   if(vis){
     h+=G2('pip','Picture-in-picture',`<div class="tgl"><button data-pip="tl">↖ Topo esq.</button><button data-pip="tr">↗ Topo dir.</button></div><div class="tgl"><button data-pip="bl">↙ Base esq.</button><button data-pip="br">↘ Base dir.</button></div><p class="note" style="margin-top:8px">Diminui, arredonda, põe borda e joga numa trilha de cima.</p>`);
-    h+=G2('r3m','Rotação 3D',`<div class="tgl"><button data-r3p="esq">Inclinar ◀</button><button data-r3p="dir">Inclinar ▶</button><button data-r3p="deit">Deitar</button></div><div class="tgl"><button data-r3p="carta">Virar carta</button><button data-r3p="gira">Girar sem parar</button><button data-r3p="zero">Zerar</button></div><div style="height:10px"></div>${R('r3y','Girar Y',-180,180,1)}${R('r3x','Girar X',-180,180,1)}${R('z3','Aproximar',-100,80,1)}${R('persp','Perspectiva',15,100,1)}${R('spinY','Giro auto',-360,360,5)}<div class="tgl"><button data-b="r3s" class="${c.r3s?'on':''}">Sombreamento ${c.r3s?'ligado':'desligado'}</button></div><p class="note" style="margin-top:8px">Os giros e o "Aproximar" aceitam keyframe ◆ pra animar. "Virar carta" cria a animação a partir do cursor.</p>`);
+    h+=r3mG();
     h+=G2('mask','Máscara e borda',`<div class="chips t">${Object.entries(MASK).map(([k,n])=>`<button data-mask="${k}" class="${c.mask===k?'on':''}">${n}</button>`).join('')}</div><div style="height:10px"></div>${c.mask!=='none'?R('mz','Tamanho',.2,1.5,.01):''}${c.mask==='round'?R('mr','Cantos',0,50,1):''}${R('bdw','Borda',0,12,.5)}${c.bdw>0?COL('bdc','Cor da borda'):''}`);
     h+=G2('ck','Chroma key (fundo verde)',`<div class="tgl"><button data-b="ck" class="${c.ck?'on':''}">${c.ck?'Ligado':'Desligado'}</button><button data-pick="1">Escolher cor na tela</button></div><div style="height:8px"></div>${COL('ckc','Cor a remover')}${R('cks','Intensidade',0,100,1)}${R('ckm','Suavidade',1,40,1)}`);
     if(N){const m=mOf(c),seg=m&&segs[m.id];if(m&&seg===undefined)loadSeg(m).then(()=>{if(sel===c.id)renderProps()});
@@ -1246,6 +1266,7 @@ function renderProps(){
     h+=G2('cor','Ajuste de cor',`${R('br','Brilho',30,200,1)}${R('ct','Contraste',30,200,1)}${R('sat','Saturação',0,250,1)}${R('expo','Exposição',-100,100,1)}${R('temp','Temperatura',-100,100,1)}${R('tint','Tonalidade',-100,100,1)}${R('hil','Realces',-100,100,1)}${R('shd','Sombras',-100,100,1)}${R('vig','Vinheta',0,100,1)}${R('sharp','Nitidez',0,100,1)}${R('grain','Granulado',0,100,1)}${R('blur','Desfoque',0,20,.5)}<div class="tgl"><button data-cz="1">Zerar ajustes</button></div><p class="note" style="margin-top:6px">${!gxOK()?'Sem WebGL2 aqui: exposição, temperatura e os ajustes finos não aparecem.':GX.soft?'Este PC está sem aceleração de vídeo: os ajustes finos usam a placa em modo simulado.':'Cor, chroma key e LUT rodam na placa de vídeo, em resolução cheia.'}</p>`);
     h+=G2('bg','Fundo e mesclagem',`<div class="tgl"><button data-bg="none" class="${c.bg==='none'?'on':''}">Preto</button><button data-bg="blur" class="${c.bg==='blur'?'on':''}">Desfocado</button><button data-bg="color" class="${c.bg==='color'?'on':''}">Cor</button></div>${c.bg==='color'?`<div style="height:8px"></div>${COL('bgc','Cor do fundo')}`:''}<div style="height:8px"></div>${SEL('blend','Mesclagem',optsOf(BLEND,c.blend))}`);
   }
+  if(c.kind==='text'||c.kind==='shape')h+=r3mG();
   if(c.kind==='text'||c.kind==='shape')h+=G2('bl2','Mesclagem',SEL('blend','Modo',optsOf(BLEND,c.blend)));
   if(c.kind!=='audio')h+=G2('pos','Posição e keyframes',`<div class="kfnav"><button data-kn="-1">◂ Anterior</button><button data-kn="1">Próximo ▸</button><button data-kclr="1">Limpar</button></div>${R('scale','Escala',.1,3,.01)}${R('x','X',-100,100,.5)}${R('y','Y',-100,100,.5)}${R('rot','Girar',-360,360,1)}${R('op','Opacidade',0,1,.01)}<div class="tgl">${vis?`<button data-fit="contain" class="${c.fit==='contain'?'on':''}">Encaixar</button><button data-fit="cover" class="${c.fit==='cover'?'on':''}">Preencher</button>`:''}<button data-ease="${c.ease==='lin'?'suave':'lin'}">${c.ease==='lin'?'Linear':'Suave'}</button><button data-reset="1">Resetar</button></div>`);
   if(snd){

@@ -91,6 +91,11 @@ Editor de vídeo em Electron. O dono do projeto fala português; responda e escr
 - Último preset em localStorage `recorte:xpre`; ajustes manuais em `recorte:xcustom`.
 - Limites conferidos em dez/2026: Shorts até 3 min e 1080p; Reels acima de 3 min não são recomendados pra quem não segue; WhatsApp 100 MB a 720p (64 MB a 480p em internet lenta; documento até 2 GB); Discord grátis 20 MB (desde ago/2026).
 
+## Rotação 3D em textos e elementos
+- O desenho do texto virou `drawText(c,sc,lr,X)` e o do elemento `drawShape(c,sc,X)` (desenham em qualquer contexto). Com `has3D`, o `drawClip` monta um quadro do tamanho de `textBox(c)`/`shapeBox(c,sc)` e chama `warp(..., two=true)`; sem 3D, desenha direto no `ctx` como antes.
+- `two`: no shader do warp, `Fx` espelha o u quando a face está de costas (`M[10]<0`), então texto/elemento ficam legíveis no giro. Fotos e vídeos continuam espelhados de costas.
+- A seção "Rotação 3D" (`r3mG()` dentro do `renderProps`) aparece pra vídeo, foto, texto e elemento; os presets (`data-r3p`) são os mesmos.
+
 ## Ajuda
 - Textos em `app/ajuda.js` (`window.AJUDA`: id, cat, t, b em HTML, go opcional `[rótulo, ação]`), carregado antes do script principal. Pra mudar a ajuda, edite só esse arquivo.
 - `helpModal(id)` (index.html, seção "ajuda"): lista por categoria + busca sem acento (`norm`) + conteúdo; botão "ir pra função" usa `HELPGO` (rf, cap, 3d, snd, exp, px). Abre com o botão `#helpBtn` (topo) ou F1.

@@ -102,10 +102,11 @@ window.AJUDA = [
 <li>Funciona melhor com uma pessoa bem visível.</li>
 </ul>` },
 
-  { id: 'rot3d', cat: 'Cor e efeitos', t: 'Rotação 3D de fotos e vídeos', b: `
+  { id: 'rot3d', cat: 'Cor e efeitos', t: 'Rotação 3D (fotos, vídeos, textos e elementos)', b: `
 <ul>
-<li>Em <b>Rotação 3D</b>, gire o clipe pra frente/trás e pros lados, aproxime ou afaste, e ajuste a perspectiva.</li>
-<li>Dá pra animar com keyframes ou deixar girando sem parar.</li>
+<li>Em <b>Rotação 3D</b>, gire o clipe pra frente/trás e pros lados, aproxime ou afaste, e ajuste a perspectiva. Funciona em fotos, vídeos, textos e elementos.</li>
+<li>Atalhos prontos: Inclinar, Deitar, <b>Virar carta</b> (cria a animação a partir do cursor) e <b>Girar sem parar</b>.</li>
+<li>Dá pra animar com keyframes ◆. Textos e elementos ficam legíveis mesmo de costas.</li>
 </ul>` },
 
   { id: 'cena3d', cat: 'Cor e efeitos', t: 'Cena 3D (textos, formas, modelos)', b: `
