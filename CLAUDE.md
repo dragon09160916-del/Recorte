@@ -62,3 +62,10 @@ Editor de vídeo em Electron. O dono do projeto fala português; responda e escr
 - Preview: `ensureFx(c)` no `sync` religa `gains[id]` → cadeia → `master`; só reconstrói quando `fxSig` muda. Worklet carregado 1× por contexto (`fxReady`).
 - Exportação: `mixAudio(T,onp,raw,noFx)` usa a mesma `buildFx` no OfflineAudioContext. Legenda automática usa `noFx=true`.
 - Presets em `VFX`; o botão aplica `VFX0` + valores do preset, mantendo o EQ.
+
+## Músicas e efeitos sonoros (gerados, livres)
+- `app/sons.js` (módulo ES, carregado com `import('./sons.js')` por `sons()`): tudo sintetizado com OfflineAudioContext, sem arquivos baixados. `SFX`/`renderSfx(k)` (27 efeitos em `SFXD`, cada um `[nome, categoria, duração, fn(K)]`), `STYLES`/`renderMusic({style,seed,len,bpm})` → `{buf,bpm,key,dur,name}`.
+- Instrumentos na classe `Kit` (kick, snare, clap, hat, crash, taiko, sub 808, bass, pluck, ep (FM), pad, bell, stab, braam, riser, roll…). Estilos em `STY` (lofi, pop, edm, trap, funk, suspense, epico, calmo, inspira): cada um tem `sets` (modo + progressões tipo `'0m 8M 3M 10M'`, graus em semitons) e um `build(H)` que percorre os compassos com `H.sec(b)` = intro/A/B/end.
+- Desempenho: as chamadas de instrumento da música passam por um Proxy (`LAZY`) que só guarda eventos; eles viram nós de áudio em janelas de 1 s via `c.suspend()` — senão o motor processa todos os nós o tempo inteiro (fica dezenas de vezes mais lento).
+- O andamento é ajustado (até ±12%) pra música fechar no tamanho pedido; se ainda passar, corta com fade. `seed` sorteia tom, andamento, progressão e melodia (`makeMotif`).
+- UI: botão `#sndBtn` → `sndModal()` (abas Efeitos/Músicas). `genMedia(key,…)` cria mídia WAV com `m.gen` (salvo no projeto via `meta()`), reaproveita se já existir. Música entra com `vol:.8, duck:true`; em "Tamanho do vídeo" começa no 0, senão no cursor.

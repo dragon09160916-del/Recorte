@@ -75,6 +75,13 @@ O botão **Reenquadrar** (barra da timeline) transforma um vídeo horizontal em 
 
 Selecione um clipe de áudio ou vídeo e abra **Efeitos de voz**: presets (eco, caverna, sala, estádio, robô, rádio, telefone, megafone, monstro, voz grossa/fina, esquilo, alien) e controles de tom, robô, distorção, eco e reverb. O **Equalizador** ajusta grave/médio/agudo. O que você ouve no preview é o que sai no vídeo.
 
+## Músicas e efeitos sonoros
+
+O botão **Músicas e efeitos sonoros** abre uma biblioteca criada pelo próprio Recorte, sem direitos autorais (pode usar até em vídeo monetizado):
+
+- **27 efeitos**: whoosh, swoosh, zip, riser, glitch, impacto, explosão, braam, ba-dum-tss, pop, clique, ding, notificação, moeda, digitação, aplausos, boing e mais. ▶ ouve, + coloca no cursor.
+- **Músicas** em 9 estilos (lo-fi, pop, eletrônica, trap, batidão, suspense, épico, calmo, inspirador). Escolha a duração (ou "tamanho do vídeo"), ouça e peça **outra versão** até gostar. Cada versão tem tom, andamento e melodia diferentes, com começo e final de verdade.
+
 ## Próximos passos planejados
 
 - Efeitos na placa de vídeo (WebGL) pra chroma key e LUTs mais leves
