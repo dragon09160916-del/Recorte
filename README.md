@@ -94,6 +94,12 @@ Chroma key, LUTs, filtros e ajustes de cor rodam na placa de vídeo, em resoluç
 
 Na hora de exportar, escolha onde o vídeo vai: **YouTube**, **YouTube 4K**, **Shorts**, **Reels/TikTok**, **Instagram feed**, **WhatsApp**, **Discord** ou **Personalizado**. O Recorte acerta formato, resolução e qualidade, avisa se o formato do projeto não bate (com botão pra mudar ou reenquadrar) e, no WhatsApp e no Discord, calcula a qualidade pra caber no limite de tamanho.
 
+## Gerar o instalador (.exe)
+
+Dê dois cliques em **gerar-instalador.bat** (ou rode `npm.cmd run dist`). Na primeira vez ele baixa o Electron pra Windows, então demora alguns minutos. O instalador sai em `dist\Recorte-Instalador-0.1.0.exe`: ele cria atalhos na área de trabalho e no menu Iniciar, deixa escolher a pasta e faz os arquivos `.recorte` abrirem no Recorte com dois cliques.
+
+Como o app não tem certificado de assinatura (é pago), o Windows pode mostrar "O Windows protegeu o computador". É só clicar em **Mais informações** e depois em **Executar assim mesmo**.
+
 ## Próximos passos planejados
 
-- Instalador .exe
+- (lista cumprida! novas ideias entram aqui)

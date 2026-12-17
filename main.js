@@ -86,6 +86,16 @@ function createWindow() {
   win.webContents.on('before-input-event', (e, input) => { if (input.type === 'keyDown' && input.key === 'F12') win.webContents.toggleDevTools(); });
 }
 
+// Abrir projeto .recorte com dois cliques: uma janela só; se o Recorte já estiver aberto, o projeto vai pra ela
+const recArg = argv => argv.slice(1).find(a => /\.recorte$/i.test(a) && fs.existsSync(a)) || null;
+let pendingOpen = recArg(process.argv);
+if (!app.requestSingleInstanceLock()) app.quit();
+app.on('second-instance', (_e, argv) => {
+  const fp = recArg(argv);
+  if (win) { if (win.isMinimized()) win.restore(); win.focus(); if (fp) win.webContents.send('open-file', fp); }
+});
+ipcMain.handle('take-open-file', () => { const p = pendingOpen; pendingOpen = null; return p; });
+
 app.whenReady().then(() => {
   protocol.handle('app', handleApp);
   createWindow();

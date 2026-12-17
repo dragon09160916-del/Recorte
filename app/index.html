@@ -1767,18 +1767,21 @@ async function projModal(){
   });
 }
 $('#projBtn').onclick=projModal;
-$('#projFile').onchange=async e=>{
-  const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{const o=JSON.parse(await f.text());if(o.app!=='recorte')throw 0;
+$('#projFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)openRecorte(await f.text())};
+// abre um projeto .recorte (do botão "Abrir arquivo" ou com dois cliques no Windows)
+async function openRecorte(txt){
+  try{const o=JSON.parse(txt);if(o.app!=='recorte')throw 0;
     for(const x of o.fonts||[])if(!userFonts.some(u=>u.family===x.family))await addFont(d2b(x.data),x.family);renderFonts();
     const lmap={};for(const x of o.luts||[]){const L=await addLut(x.name,new Float32Array(x.d),x.n);lmap[x.id]=L.id}renderLuts();
     resetState();const map={};
-    for(const mm of o.data.media||[]){const m={...mm,id:uid(),saved:false};map[mm.id]=m.id;if(o.blobs?.[mm.id])await attach(m,d2b(o.blobs[mm.id]));else m.missing=true;media.push(m)}
+    for(const mm of o.data.media||[]){const m={...mm,id:uid(),saved:false};map[mm.id]=m.id;if(o.blobs?.[mm.id])await attach(m,d2b(o.blobs[mm.id]));else if(N&&m.path&&await N.exists(m.path))await attachPath(m);else m.missing=true;media.push(m)}
     o.data.clips=(o.data.clips||[]).map(c=>({...c,mid:c.mid?map[c.mid]||c.mid:c.mid,lut:c.lut?lmap[c.lut]||c.lut:''}));
     P={id:uid(),name:o.name||'Projeto importado'};applyData(o.data);$('#pname').value=P.name;
     renderBin();all();saveNow();closeBox();
-  }catch(err){$('#pMsg')&&($('#pMsg').textContent='Esse arquivo não parece um projeto do Recorte.')}
-};
+    return true;
+  }catch(err){if($('#pMsg'))$('#pMsg').textContent='Esse arquivo não parece um projeto do Recorte.';else toast('Esse arquivo não parece um projeto do Recorte.');return false}
+}
+async function openRecortePath(fp){try{const r=await fetch(N.mediaUrl(fp));if(!r.ok)throw 0;pause();await openRecorte(await r.text())}catch(e){toast('Não consegui abrir '+fp)}}
 
 /* ---------- abas no celular ---------- */
 function showTab(n){for(const b of document.querySelectorAll('#tabs button'))b.classList.toggle('on',b.dataset.t===n);$('#bin').classList.toggle('off',n!=='bin');$('#props').classList.toggle('off',n!=='props')}
@@ -1985,6 +1988,7 @@ async function demo(){
     if(!ok){try{const l=(await req(store('projects').getAll())).sort((a,b)=>b.updated-a.updated);if(l[0])ok=await loadProject(l[0].id)}catch(e){}}}
   if(!ok){await demo();renderBin();all();if(idb)saveNow();else status('Sem salvamento automático')}
   requestAnimationFrame(loop);
+  if(N&&N.takeOpenFile){N.onOpenFile(openRecortePath);const fp=await N.takeOpenFile();if(fp)openRecortePath(fp)}
 })();
 addEventListener('resize',()=>renderTL());
 renderFonts();renderLuts();renderBin();all();
