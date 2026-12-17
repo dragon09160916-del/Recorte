@@ -82,7 +82,10 @@ O botão **Músicas e efeitos sonoros** abre uma biblioteca criada pelo próprio
 - **27 efeitos**: whoosh, swoosh, zip, riser, glitch, impacto, explosão, braam, ba-dum-tss, pop, clique, ding, notificação, moeda, digitação, aplausos, boing e mais. ▶ ouve, + coloca no cursor.
 - **Músicas** em 9 estilos (lo-fi, pop, eletrônica, trap, batidão, suspense, épico, calmo, inspirador). Escolha a duração (ou "tamanho do vídeo"), ouça e peça **outra versão** até gostar. Cada versão tem tom, andamento e melodia diferentes, com começo e final de verdade.
 
+## Prévia leve (vídeos 4K pesados)
+
+Vídeos acima de Full HD ganham sozinhos uma **prévia leve**: uma cópia pequena só pra editar, então o preview e a timeline ficam fluidos. A **exportação sempre usa o arquivo original**, em qualidade total. Na Mídia aparece "Prévia leve ✓" (ou ⚡ pra criar à mão). O botão **Prévia leve** na barra da timeline liga/desliga, cria pra todos os vídeos e mostra/apaga o espaço usado.
+
 ## Próximos passos planejados
 
 - Efeitos na placa de vídeo (WebGL) pra chroma key e LUTs mais leves
-- Prévia em resolução reduzida (proxy) pra vídeos 4K pesados

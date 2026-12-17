@@ -14,5 +14,11 @@ contextBridge.exposeInMainWorld('native', {
   exportBegin: o => ipcRenderer.invoke('export-begin', o),
   exportFrame: (id, buf) => ipcRenderer.invoke('export-frame', id, buf),
   exportEnd: id => ipcRenderer.invoke('export-end', id),
-  exportCancel: id => ipcRenderer.invoke('export-cancel', id)
+  exportCancel: id => ipcRenderer.invoke('export-cancel', id),
+  // prévia leve (proxy)
+  proxyMake: (id, src, h) => ipcRenderer.invoke('proxy-make', id, src, h),
+  proxyCancel: id => ipcRenderer.invoke('proxy-cancel', id),
+  proxySize: () => ipcRenderer.invoke('proxy-size'),
+  proxyClear: () => ipcRenderer.invoke('proxy-clear'),
+  onProxyProgress: cb => ipcRenderer.on('proxy-progress', (_e, id, p) => cb(id, p))
 });

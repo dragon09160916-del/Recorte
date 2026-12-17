@@ -116,6 +116,56 @@ ipcMain.handle('save-file', async (_e, name, data) => {
 
 ipcMain.handle('show-in-folder', (_e, p) => { if (p) shell.showItemInFolder(p); });
 
+/* ---------- prévia leve (proxy) ---------- */
+// Cria uma cópia pequena e fácil de decodificar do vídeo, só pra editar.
+// A exportação sempre usa o arquivo original.
+const crypto = require('crypto');
+const proxyDir = () => path.join(app.getPath('userData'), 'proxies');
+const proxies = new Map();
+function proxyName(src, h) {
+  const st = fs.statSync(src);
+  return crypto.createHash('sha1').update(`${src}|${st.size}|${st.mtimeMs}|${h}`).digest('hex').slice(0, 20) + '.mp4';
+}
+ipcMain.handle('proxy-make', async (e, id, src, h = 540) => {
+  try {
+    if (!src || !fs.existsSync(src)) return { ok: false, err: 'arquivo original não encontrado' };
+    await fs.promises.mkdir(proxyDir(), { recursive: true });
+    const out = path.join(proxyDir(), proxyName(src, h));
+    if (fs.existsSync(out) && fs.statSync(out).size > 0) return { ok: true, path: out, cached: true };
+    const tmp = out + '.part.mp4';
+    const sc = `scale='if(gt(iw,ih),-2,${h})':'if(gt(iw,ih),${h},-2)'`;
+    const args = ['-y', '-hide_banner', '-nostats', '-progress', 'pipe:1', '-i', src, '-map', '0:v:0', '-map', '0:a:0?',
+      '-vf', sc, '-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'fastdecode', '-crf', '26', '-g', '12', '-bf', '0', '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', tmp];
+    const proc = spawn(ffmpegPath, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    proxies.set(id, proc);
+    let dur = 0, err = '', last = 0;
+    proc.stderr.on('data', d => {
+      const t = d.toString(); err = (err + t).slice(-3000);
+      const m = /Duration: (\d+):(\d+):([\d.]+)/.exec(t); if (m && !dur) dur = +m[1] * 3600 + +m[2] * 60 + +m[3];
+    });
+    proc.stdout.on('data', d => {
+      const m = /out_time_us=(\d+)/.exec(d.toString()); if (!m || !dur) return;
+      const p = Math.min(.99, +m[1] / 1e6 / dur), now = Date.now();
+      if (now - last > 250) { last = now; try { e.sender.send('proxy-progress', id, p); } catch {} }
+    });
+    const code = await new Promise(res => proc.on('close', res));
+    proxies.delete(id);
+    if (code !== 0) { fs.promises.rm(tmp, { force: true }).catch(() => {}); return { ok: false, err: code === null ? 'cancelado' : (err.trim().split('\n').pop() || 'erro no FFmpeg') }; }
+    await fs.promises.rename(tmp, out);
+    return { ok: true, path: out };
+  } catch (er) { return { ok: false, err: String(er.message || er) }; }
+});
+ipcMain.handle('proxy-cancel', (_e, id) => { const p = proxies.get(id); if (p) p.kill('SIGKILL'); });
+ipcMain.handle('proxy-size', async () => {
+  try { let n = 0, b = 0; for (const f of await fs.promises.readdir(proxyDir())) { if (!f.endsWith('.mp4')) continue; n++; b += (await fs.promises.stat(path.join(proxyDir(), f))).size; } return { n, b }; }
+  catch { return { n: 0, b: 0 }; }
+});
+ipcMain.handle('proxy-clear', async () => {
+  for (const p of proxies.values()) p.kill('SIGKILL');
+  await fs.promises.rm(proxyDir(), { recursive: true, force: true }).catch(() => {}); return true;
+});
+
 /* ---------- exportação com FFmpeg ---------- */
 const jobs = new Map();
 let jobN = 0;

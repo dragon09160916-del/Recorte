@@ -110,6 +110,8 @@ header select{background:var(--pn2);border:1px solid var(--ln);border-radius:9px
 .mi .nm{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mi .du{font-size:12px;color:var(--mu)}
 .mi .du.miss{color:#ff7a7a}
+.mi .du .px{color:#7fd3a8}.mi .du .px.run{color:var(--ac)}
+#pxB.on{border-color:#7fd3a8;color:#bff0d5}
 .mi .acts{grid-column:1/-1;display:flex;gap:6px}
 .mi .acts button{flex:1;min-height:34px;font-size:13px}
 .binbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
@@ -242,6 +244,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:5px;padding:1
     <button id="mkB" title="Marcador de batida (M)"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12v12l-6 6-6-6z"/></svg>Marcador</button>
     <button id="snapB" class="on" title="Ímã: grudar nas bordas e marcadores"><svg class="i" viewBox="0 0 24 24"><path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4z"/></svg>Ímã</button>
     <button id="rfB" title="Ajuste automático pra vertical: segue a pessoa"><svg class="i" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M3 8v8M21 8v8"/><circle cx="12" cy="10" r="2"/></svg>Reenquadrar</button>
+    <button id="pxB" title="Prévia leve: edita vídeos pesados (4K) usando uma cópia pequena; a exportação usa o original" hidden><svg class="i" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span id="pxL">Prévia leve</span></button>
     <button id="trkB" title="Adicionar trilha"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h12M3 12h12M3 18h8M19 14v6M16 17h6"/></svg>Trilha</button>
     <span class="sp"></span>
     <label class="zoom"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="range" id="zoom" min="8" max="200" value="60" aria-label="Zoom da timeline"></label>
@@ -406,11 +409,28 @@ function ensureFx(c){
   }else if(cur)cur.ch.upd(c);
 }
 function dropEl(id){if(els[id]){els[id].pause();delete els[id]}delete gains[id]}
+/* ---------- prévia leve (proxy) ---------- */
+let pxOn=(()=>{try{return localStorage['recorte:proxy']!=='0'}catch(e){return true}})(),pxAuto=(()=>{try{return localStorage['recorte:pxauto']!=='0'}catch(e){return true}})();
+const pxQ=[];let pxBusy=null;
+const pxUrl=m=>m&&m.pxOk&&m.proxy&&N?N.mediaUrl(m.proxy):'';
+const vurl=m=>(pxOn&&!exporting&&pxUrl(m))||m.url;     // o que o preview toca
+const aurl=m=>pxUrl(m)||m.url;                           // análises (fundo, reenquadrar): a cópia leve é mais rápida
+const pxBig=m=>Math.max(m.vw||0,m.vh||0)>2000||Math.min(m.vw||0,m.vh||0)>1200;
+const canPx=m=>!!(N&&N.proxyMake&&m&&m.type==='video'&&m.path&&!m.missing);
+function pxQueue(m){if(!canPx(m)||m.pxOk||m._px!=null||pxQ.includes(m))return;pxQ.push(m);m._px=0;renderBin();pxRun()}
+async function pxRun(){
+  if(pxBusy||!pxQ.length)return;const m=pxBusy=pxQ.shift();
+  try{const r=await N.proxyMake(m.id,m.path,540);if(r.ok){m.proxy=r.path;m.pxOk=true;delete m._pxErr;dirty()}else if(r.err!=='cancelado')m._pxErr=r.err}catch(e){m._pxErr=String(e.message||e)}
+  delete m._px;pxBusy=null;renderBin();pxLabel();all();pxRun();
+}
+function pxCancel(m){const i=pxQ.indexOf(m);if(i>=0){pxQ.splice(i,1);delete m._px;renderBin();pxLabel();return}if(pxBusy===m)N.proxyCancel(m.id)}
+function pxLabel(){const b=$('#pxB');if(!b)return;b.hidden=!(N&&N.proxyMake);const run=pxBusy?` ${Math.round((pxBusy._px||0)*100)}%`:'';$('#pxL').textContent='Prévia leve'+(pxOn?'':' (desligada)')+run;b.classList.toggle('on',pxOn&&media.some(m=>m.pxOk))}
+if(N&&N.onProxyProgress)N.onProxyProgress((id,p)=>{const m=media.find(x=>x.id===id);if(!m)return;m._px=p;const el=document.querySelector(`[data-pxp="${id}"]`);if(el)el.textContent=`Prévia leve ${Math.round(p*100)}%`;pxLabel()});
 function getEl(c){
   if(!isMed(c)&&c.kind!=='image')return null;const m=mOf(c);if(!m||m.missing)return null;
   if(c.kind==='image')return m.img;
-  let e=els[c.id];if(e)return e;
-  e=document.createElement(c.kind==='audio'?'audio':'video');e.src=m.url;e.preload='auto';e.playsInline=true;e.setAttribute('playsinline','');
+  let e=els[c.id];if(e){if(c.kind==='video'){const u=vurl(m);if(e._u!==u){e.src=u;e._u=u}}return e}
+  e=document.createElement(c.kind==='audio'?'audio':'video');e._u=c.kind==='video'?vurl(m):m.url;e.src=e._u;if(c.kind==='video')e.addEventListener('loadedmetadata',()=>{if(e._u===m.url&&e.videoWidth&&!m.vw){m.vw=e.videoWidth;m.vh=e.videoHeight;if(pxAuto&&pxBig(m))pxQueue(m)}});e.preload='auto';e.playsInline=true;e.setAttribute('playsinline','');
   els[c.id]=e;hook(c.id,e);return e;
 }
 const PKR=50;
@@ -485,7 +505,7 @@ let asT=0;
 const status=s=>$('#status').textContent=s;
 function dirty(){if(!idb)return;status('Salvando…');clearTimeout(asT);asT=setTimeout(saveNow,1200)}
 function thumbNow(){try{const c=document.createElement('canvas');c.width=192;c.height=Math.round(192*cv.height/cv.width);c.getContext('2d').drawImage(cv,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.6)}catch(e){return''}}
-const meta=()=>media.map(({id,type,name,dur,size,thumb,path,gen})=>({id,type,name,dur,size,thumb,path,gen}));
+const meta=()=>media.map(({id,type,name,dur,size,thumb,path,gen,proxy,vw,vh})=>({id,type,name,dur,size,thumb,path,gen,proxy,vw,vh}));
 const pdata=()=>({clips,aspect,cap:P.cap,tracks:P.tracks,marks:P.marks,media:meta()});
 async function saveNow(){
   if(!idb||!P.id)return;
@@ -510,7 +530,7 @@ function applyData(d){P.cap=Object.assign(defCap(),d.cap||{});P.tracks=(d.tracks
 async function loadProject(id){
   const r=await req(store('projects').get(id));if(!r)return false;
   resetState();
-  for(const mm of r.data.media||[]){const m={...mm};if(N&&m.path&&await N.exists(m.path)){await attachPath(m);media.push(m);continue}let b=null;try{b=await req(store('blobs').get(m.id))}catch(e){}if(b){m.saved=true;await attach(m,b)}else m.missing=true;media.push(m)}
+  for(const mm of r.data.media||[]){const m={...mm};delete m.pxOk;delete m._px;if(N&&m.path&&await N.exists(m.path)){await attachPath(m);if(m.proxy)m.pxOk=await N.exists(m.proxy);media.push(m);if(pxAuto&&pxBig(m))setTimeout(()=>pxQueue(m),500);continue}let b=null;try{b=await req(store('blobs').get(m.id))}catch(e){}if(b){m.saved=true;await attach(m,b)}else m.missing=true;media.push(m)}
   P={id:r.id,name:r.name};applyData(r.data);
   $('#pname').value=P.name;try{localStorage.setItem('recorte:last',P.id)}catch(e){}
   renderBin();all();status('Salvo');return true;
@@ -529,10 +549,11 @@ async function addFiles(files){
     const m={id:uid(),type,name:f.name,dur:5,thumb:'',saved:false};await attach(m,f);
     if(type==='image')m.thumb=(()=>{try{const c=document.createElement('canvas');const k=160/(m.img.naturalWidth||160);c.width=160;c.height=Math.max(1,Math.round((m.img.naturalHeight||90)*k));c.getContext('2d').drawImage(m.img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.7)}catch(e){return''}})();
     else if(type==='model'){added3.push(m)}
-    else{const e=document.createElement(type);e.preload='auto';e.muted=true;e.playsInline=true;e.src=m.url;await new Promise(r=>{e.onloadedmetadata=r;e.onerror=r;setTimeout(r,4000)});m.dur=isFinite(e.duration)&&e.duration>0?e.duration:10;if(type==='video')m.thumb=await thumbOf(e,m.dur)}
+    else{const e=document.createElement(type);e.preload='auto';e.muted=true;e.playsInline=true;e.src=m.url;await new Promise(r=>{e.onloadedmetadata=r;e.onerror=r;setTimeout(r,4000)});m.dur=isFinite(e.duration)&&e.duration>0?e.duration:10;if(type==='video'){m.vw=e.videoWidth;m.vh=e.videoHeight;m.thumb=await thumbOf(e,m.dur)}}
     media.push(m);
   }
   renderBin();renderTL();dirty();
+  if(pxAuto)for(const m of media)if(pxBig(m))pxQueue(m);
   if(added3.length&&modelTarget==='new'){modelTarget=null;place(added3[added3.length-1]);return}
   if(added3.length&&modelTarget){const c=byId(modelTarget);if(c){const s=snap(),tg=modelTargetOb>0&&c.objs3?.[modelTargetOb-1]||c;tg.t3='model';tg.mdl3=added3[added3.length-1].id;tg.an3=0;push(s);all()}}modelTarget=null;modelTargetOb=0;
 }
@@ -547,9 +568,9 @@ function place(m,over){
   });
 }
 function renderBin(){
-  $('#bins').innerHTML=media.map(m=>`<div class="mi"><div class="th ${m.type==='audio'?'aud':''}" style="${m.thumb?`background-image:url(${m.thumb})`:''}">${m.type==='audio'?'♪':m.type==='model'?'3D':m.thumb?'':'vídeo'}</div><div><div class="nm">${esc(m.name)}</div>${m.missing?'<div class="du miss">Faltando · importe o arquivo de novo</div>':`<div class="du">${m.type==='image'?'Foto':m.type==='model'?'Modelo 3D':fmt(m.dur)}</div>`}</div>${m.missing?'':`<div class="acts">${m.type==='model'?`<button data-a="m3d" data-id="${m.id}">+ Cena 3D</button>`:m.type==='audio'?`<button data-a="add" data-id="${m.id}">+ Trilha de áudio</button>`:`<button data-a="add" data-id="${m.id}">+ Principal</button><button data-a="ov" data-id="${m.id}">+ Sobrepor</button>`}</div>`}</div>`).join('');
+  $('#bins').innerHTML=media.map(m=>`<div class="mi"><div class="th ${m.type==='audio'?'aud':''}" style="${m.thumb?`background-image:url(${m.thumb})`:''}">${m.type==='audio'?'♪':m.type==='model'?'3D':m.thumb?'':'vídeo'}</div><div><div class="nm">${esc(m.name)}</div>${m.missing?'<div class="du miss">Faltando · importe o arquivo de novo</div>':`<div class="du">${m.type==='image'?'Foto':m.type==='model'?'Modelo 3D':fmt(m.dur)}${m.type==='video'&&m.vw?` · ${m.vw}×${m.vh}`:''}${m._px!=null?` · <span class="px run" data-pxp="${m.id}">Prévia leve ${Math.round(m._px*100)}%</span>`:m.pxOk?' · <span class="px" title="O preview usa uma cópia leve; a exportação usa o original">Prévia leve ✓</span>':m._pxErr?` · <span class="miss" title="${esc(m._pxErr)}">Prévia leve falhou</span>`:''}</div>`}</div>${m.missing?'':`<div class="acts">${m.type==='model'?`<button data-a="m3d" data-id="${m.id}">+ Cena 3D</button>`:m.type==='audio'?`<button data-a="add" data-id="${m.id}">+ Trilha de áudio</button>`:`<button data-a="add" data-id="${m.id}">+ Principal</button><button data-a="ov" data-id="${m.id}">+ Sobrepor</button>${canPx(m)&&!m.pxOk?(m._px!=null?`<button data-a="pxc" data-id="${m.id}" title="Cancelar a prévia leve">✕</button>`:`<button data-a="px" data-id="${m.id}" title="Criar prévia leve (deixa o preview mais rápido)">⚡</button>`):''}`}</div>`}</div>`).join('');
 }
-$('#bins').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const m=media.find(x=>x.id===b.dataset.id);if(m)place(m,b.dataset.a==='ov')});
+$('#bins').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const m=media.find(x=>x.id===b.dataset.id);if(!m)return;if(b.dataset.a==='px'){pxQueue(m);return}if(b.dataset.a==='pxc'){pxCancel(m);return}place(m,b.dataset.a==='ov')});
 $('#file').addEventListener('cancel',()=>{modelTarget=null});
 $('#impBtn').onclick=()=>{initAudio();$('#file').click()};
 $('#file').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
@@ -585,7 +606,7 @@ function ensure3D(){if(R3)return Promise.resolve(R3);if(r3p)return r3p;r3p=impor
 function font3Url(k){if(FONTS3[k])return new URL(FONTS3[k][1],location.href).href;const f=userFonts.find(x=>'u:'+x.family===k);if(f){if(!fontURLs[f.id])fontURLs[f.id]=URL.createObjectURL(f.file);return fontURLs[f.id]}return new URL(FONTS3.archivo[1],location.href).href}
 const OB=c=>(c._eo>0&&c.objs3?.[c._eo-1])||c;
 const okey=(o,c)=>o===c?'main':o.id;
-function getScr(o,c){if(o.t3!=='screen')return null;const m=media.find(x=>x.id===o.scr3&&!x.missing);if(!m)return null;if(m.type==='image')return m.img;if(m.type!=='video')return null;const k=c.id+':'+okey(o,c)+'#s';let e=els[k];if(e&&e._src===m.url)return e;if(e)e.pause();e=document.createElement('video');e.src=m.url;e._src=m.url;e.muted=true;e.preload='auto';e.playsInline=true;els[k]=e;return e}
+function getScr(o,c){if(o.t3!=='screen')return null;const m=media.find(x=>x.id===o.scr3&&!x.missing);if(!m)return null;if(m.type==='image')return m.img;if(m.type!=='video')return null;const k=c.id+':'+okey(o,c)+'#s';const u=vurl(m);let e=els[k];if(e&&e._src===u)return e;if(e)e.pause();e=document.createElement('video');e.src=u;e._src=u;e.muted=true;e.preload='auto';e.playsInline=true;els[k]=e;return e}
 const scrAspect=e=>e?(e.videoWidth?e.videoWidth/e.videoHeight:e.naturalWidth?e.naturalWidth/e.naturalHeight:16/9):16/9;
 const scrObjs=c=>[c,...(c.objs3||[])].filter(o=>o.t3==='screen');
 const objCfg=(o,c)=>{const se=getScr(o,c);return{type:o.t3,text:o.txt3,fontUrl:font3Url(o.font3),depth:o.dep3,bevel:o.bev3,shape:o.shp3,modelUrl:o.t3==='model'?(media.find(m=>m.id===o.mdl3&&!m.missing)?.url||''):'',color:o.col3,metal:o.met3,rough:o.rou3,emi:o.emi3,emiI:o.emiI3,glass:o.gls3,own:o.own3,anim:+o.an3,animSpeed:o.ans3,surf:o.scr3s,screenEl:se,aspect:scrAspect(se)}};
@@ -619,7 +640,7 @@ async function analyzeSeg(c){
     const info=await segCall('load',{fake});
     let seg=await loadSeg(m);
     let srcEl=m.img;
-    if(!isImg){v=document.createElement('video');v.muted=true;v.preload='auto';v.src=m.url;await new Promise(r=>{v.addEventListener('loadeddata',r,{once:true});setTimeout(r,8000)});srcEl=v}
+    if(!isImg){v=document.createElement('video');v.muted=true;v.preload='auto';v.src=aurl(m);await new Promise(r=>{v.addEventListener('loadeddata',r,{once:true});setTimeout(r,8000)});srcEl=v}
     const W0=isImg?m.img.naturalWidth:v.videoWidth,H0=isImg?m.img.naturalHeight:v.videoHeight;if(!W0)throw new Error('não consegui abrir o vídeo');
     const km=Math.min(1,384/Math.max(W0,H0)),mw=Math.max(2,Math.round(W0*km)),mh=Math.max(2,Math.round(H0*km));
     if(!seg||seg.fps!==fps||seg.w!==mw||seg.h!==mh){seg={fps,w:mw,h:mh,frames:{}};segs[m.id]=seg}
@@ -1368,7 +1389,7 @@ function simplify(pts,tol){if(pts.length<3)return pts;const keep=[pts[0]];let a=
 async function analyzeTrack(c,useAI,afps,onp){
   const m=mOf(c);if(!m||m.missing)return null;const isImg=c.kind==='image';
   let el=m.img,v=null;
-  if(!isImg){v=document.createElement('video');v.muted=true;v.preload='auto';v.src=m.url;await new Promise(r=>{v.addEventListener('loadeddata',r,{once:true});setTimeout(r,8000)});el=v}
+  if(!isImg){v=document.createElement('video');v.muted=true;v.preload='auto';v.src=aurl(m);await new Promise(r=>{v.addEventListener('loadeddata',r,{once:true});setTimeout(r,8000)});el=v}
   const W0=isImg?m.img.naturalWidth:v.videoWidth,H0=isImg?m.img.naturalHeight:v.videoHeight;if(!W0)return null;
   const ka=Math.min(1,256/Math.max(W0,H0)),aw=Math.max(2,Math.round(W0*ka)),ah=Math.max(2,Math.round(H0*ka));
   const km=Math.min(1,64/Math.max(W0,H0)),mw=Math.max(2,Math.round(W0*km)),mh=Math.max(2,Math.round(H0*km));
@@ -1442,6 +1463,25 @@ async function runReframe(){
   finally{rfRun=null;const b=$('#rfGo');b&&(b.disabled=false)}
 }
 $('#rfB').onclick=rfModal;
+async function pxModal(){
+  const vs=media.filter(m=>m.type==='video'&&!m.missing),sz=await N.proxySize();
+  const mb=b=>b>1e9?(b/1e9).toFixed(1)+' GB':Math.round(b/1e6)+' MB';
+  box.innerHTML=`<h2>Prévia leve</h2><p>Pra vídeos pesados (4K, celular novo), o Recorte cria uma cópia pequena só pra editar: o preview e a timeline ficam leves. Na hora de exportar, ele usa sempre o arquivo original, em qualidade total.</p>
+  <div class="tgl"><button data-pxo="1" class="${pxOn?'on':''}">Usar prévia leve</button><button data-pxo="0" class="${pxOn?'':'on'}">Usar o original</button></div>
+  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pxA" ${pxAuto?'checked':''}> Criar sozinho pra vídeos acima de Full HD</label>
+  <p class="note" style="margin:0">${vs.length?`${vs.filter(m=>m.pxOk).length} de ${vs.length} vídeo(s) deste projeto têm prévia leve.`:'Nenhum vídeo no projeto ainda.'}${pxBusy?` Criando: ${esc(pxBusy.name)}.`:''}</p>
+  <p class="note" style="margin:0">Espaço usado por prévias no PC: ${sz.n} arquivo(s), ${mb(sz.b)}.</p>
+  <div class="btns"><button id="pxAll" ${vs.some(m=>canPx(m)&&!m.pxOk&&m._px==null)?'':'disabled'}>Criar pra todos os vídeos</button><button id="pxDel" ${sz.n?'':'disabled'}>Apagar todas as prévias</button></div>
+  <div class="btns"><button id="xC">Fechar</button></div>`;
+  ovl.classList.add('on');$('#xC').onclick=closeBox;
+  box.querySelectorAll('[data-pxo]').forEach(b=>b.onclick=()=>{pxOn=b.dataset.pxo==='1';try{localStorage['recorte:proxy']=pxOn?'1':'0'}catch(e){}pxLabel();all();pxModal()});
+  $('#pxA').onchange=e=>{pxAuto=e.target.checked;try{localStorage['recorte:pxauto']=pxAuto?'1':'0'}catch(er){}};
+  $('#pxAll').onclick=()=>{for(const m of vs)pxQueue(m);pxModal()};
+  $('#pxDel').onclick=async()=>{const b=$('#pxDel');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Certeza? Clique de novo';return}
+    for(const m of [...pxQ])pxCancel(m);if(pxBusy)pxCancel(pxBusy);await N.proxyClear();for(const m of media){m.pxOk=false;delete m.proxy}dirty();renderBin();pxLabel();all();pxModal()};
+}
+$('#pxB').onclick=()=>{if(N&&N.proxySize)pxModal()};
+pxLabel();
 
 /* ---------- redução de ruído (RNNoise) ---------- */
 let dnWk=null,dnId=0,dnRun=null;const dnWait={};
