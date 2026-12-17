@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('native', {
   proxyClear: () => ipcRenderer.invoke('proxy-clear'),
   onProxyProgress: cb => ipcRenderer.on('proxy-progress', (_e, id, p) => cb(id, p)),
   // projeto aberto com dois cliques no Windows
+  appVersion: () => ipcRenderer.invoke('app-version'),
   takeOpenFile: () => ipcRenderer.invoke('take-open-file'),
   onOpenFile: cb => ipcRenderer.on('open-file', (_e, p) => cb(p))
 });

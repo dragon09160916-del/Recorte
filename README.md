@@ -108,6 +108,12 @@ Dê dois cliques em **gerar-instalador.bat** (ou rode `npm.cmd run dist`). Na pr
 
 Como o app não tem certificado de assinatura (é pago), o Windows pode mostrar "O Windows protegeu o computador". É só clicar em **Mais informações** e depois em **Executar assim mesmo**.
 
+## Licença e créditos
+
+O Recorte é **software livre**, sob a licença [GPL-3.0-or-later](LICENSE): qualquer um pode usar, estudar, modificar e compartilhar. Quem distribuir uma versão modificada precisa manter a mesma licença e abrir o código. A GPL vem do FFmpeg, que vai junto no instalador.
+
+Feito por **dragon09160916-del**, programado junto com o **Claude**, IA da Anthropic. A lista completa de bibliotecas, modelos de IA e fontes de terceiros, com as licenças, está em [CREDITOS.md](CREDITOS.md) e na tela **Sobre o Recorte** (clique no logo, no canto de cima).
+
 ## Próximos passos planejados
 
 - (lista cumprida! novas ideias entram aqui)

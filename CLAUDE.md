@@ -96,6 +96,11 @@ Editor de vídeo em Electron. O dono do projeto fala português; responda e escr
 - `two`: no shader do warp, `Fx` espelha o u quando a face está de costas (`M[10]<0`), então texto/elemento ficam legíveis no giro. Fotos e vídeos continuam espelhados de costas.
 - A seção "Rotação 3D" (`r3mG()` dentro do `renderProps`) aparece pra vídeo, foto, texto e elemento; os presets (`data-r3p`) são os mesmos.
 
+## Licença, créditos e "Sobre"
+- Licença GPL-3.0-or-later (obrigatória: o FFmpeg do ffmpeg-static é GPL-3.0). Texto em `LICENSE` (raiz), `build/license.txt` (página de licença do instalador, `nsis.license`) e `app/LICENSE.txt` (visto offline na tela Sobre). `package.json` tem `"license"` e inclui LICENSE e CREDITOS.md nos `files`.
+- Créditos em `app/creditos.js` (`window.RECORTE_INFO`: autor, repo, licença, lista `creditos` com g/n/v/l/u/o). O `CREDITOS.md` da raiz é gerado a partir dela (script node no histórico; ao adicionar uma biblioteca, edite creditos.js e gere de novo).
+- `aboutModal(lic)`: abre pelo logo (`#logoBtn`) ou pelo botão no rodapé da Ajuda; mostra versão (`N.appVersion` → `app.getVersion()`), autor, crédito ao Claude e a lista; "Ver a licença" mostra o texto. Links externos abrem no navegador (`setWindowOpenHandler`). Ícone em `app/icon.png`.
+
 ## Camadas
 - Ordem de desenho = índice da trilha (a de cima na frente). `moveTrack(i,dir,dry)` troca trilhas T/V vizinhas, recusando se a principal deixaria de ser a última V ou se algum texto ficaria abaixo dela. Botões na trilha (`data-tup/data-tdn`).
 - `layerMove(c,dir,full)`: pra frente (−1) ou pra trás (+1), um passo ou "de tudo". Se a trilha vizinha não aceita o tipo do clipe (`TK.acc`) ou está ocupada no mesmo tempo, cria uma trilha do tipo do clipe com `addTrack` (acima ou abaixo). A trilha antiga, se ficar vazia (e não for a principal), é apagada. Nunca vai pra baixo da principal. `layerSel` + `commit` (desfazer funciona); seção "Camadas" (`data-lay` ±1/±2) e atalhos Ctrl+] / Ctrl+[ (Shift = de tudo).

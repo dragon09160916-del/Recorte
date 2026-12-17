@@ -94,6 +94,7 @@ app.on('second-instance', (_e, argv) => {
   const fp = recArg(argv);
   if (win) { if (win.isMinimized()) win.restore(); win.focus(); if (fp) win.webContents.send('open-file', fp); }
 });
+ipcMain.handle('app-version', () => app.getVersion());
 ipcMain.handle('take-open-file', () => { const p = pendingOpen; pendingOpen = null; return p; });
 
 app.whenReady().then(() => {
