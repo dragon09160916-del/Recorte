@@ -82,3 +82,12 @@ Editor de vídeo em Electron. O dono do projeto fala português; responda e escr
 - `gxNeed(c)`: usa o shader se tiver chroma/LUT/cor/filtro/ajuste fino. Se o WebGL for de software (SwiftShader/llvmpipe → `GX.soft`), o caminho antigo (`proc` + CSS) é mais rápido, então o shader só entra pros ajustes finos (`FINE`). Sem WebGL2 → caminho antigo, ajustes finos ignorados.
 - Campos novos do clipe: `expo` (±100 = ±2 EV), `temp`, `tint`, `hil` (realces), `shd` (sombras), `vig`, `sharp`, `grain`. Botão "Zerar ajustes" (`data-cz`).
 - Testes: com `localStorage['recorte:debug']='1'` a página expõe `window.__rc` (clips, luts, cv, draw, `gpu(true/false)` pra forçar shader/caminho antigo) — usado pra comparar os dois caminhos.
+
+## Presets de exportação
+- `XPRE` (index.html, antes de `nativeExportModal`): YouTube, YouTube 4K, Shorts, Reels/TikTok, Instagram feed (4:5), WhatsApp (≤95 MB, 720p), Discord (≤19 MB) e Personalizado. Cada um: `asp`, `res`, `fps`, `crf`, `p` (preset x264), `ab` (áudio kbps), `mr` (maxrate kbps, opcional), `lim`/`cap` (tamanho máximo em MB e teto de taxa), `max`/`maxMsg` (aviso de duração).
+- `xTarget(pr,T)`: taxa = lim·8000·0,9/T − áudio (kbps), com teto `cap`; abaixo de 900 kbps cai pra 480p. Testado: 45 s de vídeo com ruído no Discord → 17,1 MB.
+- Avisos: formato do projeto diferente do preset (botões "Mudar o projeto pra X" e "Reenquadrar"), duração acima do limite, e vídeo longo demais pro tamanho. A tela "Pronto!" mostra o tamanho do arquivo e avisa se passou do limite.
+- main.js `export-begin`: `vb` (ABR com maxrate 1,25× e bufsize 2×) ou `crf` + `maxrate` opcional; `ab` (áudio); sempre `-profile:v high`. `export-end` devolve `size`.
+- Último preset em localStorage `recorte:xpre`; ajustes manuais em `recorte:xcustom`.
+- Limites conferidos em dez/2026: Shorts até 3 min e 1080p; Reels acima de 3 min não são recomendados pra quem não segue; WhatsApp 100 MB a 720p (64 MB a 480p em internet lenta; documento até 2 GB); Discord grátis 20 MB (desde ago/2026).
+

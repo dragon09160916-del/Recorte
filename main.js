@@ -184,8 +184,10 @@ ipcMain.handle('export-begin', async (_e, o) => {
   if (wav) args.push('-i', wav);
   args.push('-map', '0:v');
   if (wav) args.push('-map', '1:a');
-  args.push('-c:v', 'libx264', '-preset', o.preset || 'medium', '-crf', String(o.crf ?? 18), '-pix_fmt', 'yuv420p');
-  if (wav) args.push('-c:a', 'aac', '-b:a', '192k');
+  args.push('-c:v', 'libx264', '-preset', o.preset || 'medium', '-profile:v', 'high', '-pix_fmt', 'yuv420p');
+  if (o.vb) args.push('-b:v', `${Math.round(o.vb)}k`, '-maxrate', `${Math.round(o.vb * 1.25)}k`, '-bufsize', `${Math.round(o.vb * 2)}k`); // tamanho-alvo (WhatsApp, Discord)
+  else { args.push('-crf', String(o.crf ?? 18)); if (o.maxrate) args.push('-maxrate', `${Math.round(o.maxrate)}k`, '-bufsize', `${Math.round(o.maxrate * 2)}k`); }
+  if (wav) args.push('-c:a', 'aac', '-b:a', `${o.ab || 192}k`);
   args.push('-movflags', '+faststart', out);
 
   const proc = spawn(ffmpegPath, args, { stdio: ['pipe', 'ignore', 'pipe'] });
@@ -213,7 +215,8 @@ ipcMain.handle('export-end', async (_e, id) => {
   const code = await job.done;
   jobs.delete(id);
   if (job.wav) fs.promises.unlink(job.wav).catch(() => {});
-  return { ok: code === 0, path: job.out, err: job.err };
+  let size = 0; try { size = fs.statSync(job.out).size; } catch {}
+  return { ok: code === 0, path: job.out, err: job.err, size };
 });
 
 ipcMain.handle('export-cancel', async (_e, id) => {

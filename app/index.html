@@ -1818,15 +1818,55 @@ function doneExport(){
 const RES={720:'720p (HD)',1080:'1080p (Full HD)',1440:'1440p (2K)',2160:'2160p (4K)'};
 const even=n=>Math.max(2,Math.round(n/2)*2);
 const fmtEta=s=>s<60?Math.ceil(s)+'s':Math.floor(s/60)+'min '+Math.round(s%60)+'s';
+// presets de exportação (limites conferidos em dez/2026)
+const XPRE={
+  yt:{n:'YouTube',sub:'16:9 · 1080p',asp:'16:9',res:1080,fps:30,crf:18,p:'medium',ab:192,info:'Pra vídeos normais no YouTube.'},
+  yt4k:{n:'YouTube 4K',sub:'16:9 · 2160p',asp:'16:9',res:2160,fps:30,crf:18,p:'medium',ab:192,info:'Use se os vídeos originais forem 4K. Demora mais pra exportar.'},
+  shorts:{n:'YouTube Shorts',sub:'9:16 · 1080p',asp:'9:16',res:1080,fps:30,crf:19,p:'medium',ab:192,max:180,maxMsg:'Shorts vão até 3 minutos: mais que isso vira vídeo normal.',info:'Vertical de até 3 minutos vira Short. O Shorts aceita no máximo 1080p.'},
+  reels:{n:'Reels / TikTok',sub:'9:16 · 1080p',asp:'9:16',res:1080,fps:30,crf:20,p:'medium',ab:192,mr:12000,max:180,maxMsg:'Reels com mais de 3 minutos não são recomendados pra quem não te segue.',info:'Vertical 1080×1920, do jeito que o Instagram e o TikTok pedem.'},
+  feed:{n:'Instagram feed',sub:'4:5 · 1080p',asp:'4:5',res:1080,fps:30,crf:20,p:'medium',ab:192,mr:12000,info:'Formato 4:5, que ocupa mais espaço no feed.'},
+  zap:{n:'WhatsApp',sub:'720p · até 95 MB',res:720,fps:30,p:'medium',ab:128,lim:95,cap:4500,info:'Fica abaixo do limite de 100 MB em 720p do WhatsApp, pra ele mexer o mínimo no vídeo.'},
+  disc:{n:'Discord',sub:'até 19 MB',res:720,fps:30,p:'medium',ab:96,lim:19,cap:3500,info:'Cabe no limite de 20 MB da conta grátis.'},
+  custom:{n:'Personalizado',sub:'você escolhe'}
+};
+const mbs=b=>b>=1e9?(b/1e9).toFixed(2).replace('.',',')+' GB':(b/1e6).toFixed(b<1e7?1:0).replace('.',',')+' MB';
+// pra presets com tamanho máximo: calcula a taxa do vídeo que cabe no limite
+function xTarget(pr,T){
+  let vb=Math.min(pr.cap||4000,pr.lim*8000*.9/Math.max(1,T)-pr.ab),res=pr.res;
+  if(vb<900&&res>480){res=480;vb=Math.min(vb,pr.cap||4000)}
+  return{vb:Math.max(150,Math.round(vb)),res,fits:vb>=150,est:((Math.max(150,vb)+pr.ab)*T/8000)};
+}
+let xSel=(()=>{try{return localStorage['recorte:xpre']||'yt'}catch(e){return'yt'}})();
 function nativeExportModal(){
-  box.innerHTML=`<h2>Exportar vídeo</h2><p>Renderiza quadro a quadro e grava em MP4 (H.264) com o FFmpeg. Não perde quadro mesmo se o PC engasgar, e pode deixar rodando sem olhar.</p>
-  <label>Resolução<select id="xr">${Object.entries(RES).map(([k,n])=>`<option value="${k}" ${k==='1080'?'selected':''}>${n}</option>`).join('')}</select></label>
-  <label>Quadros por segundo<select id="xf"><option>24</option><option selected>30</option><option>60</option></select></label>
-  <label>Qualidade<select id="xq"><option value="23">Normal (arquivo menor)</option><option value="18" selected>Alta</option><option value="14">Máxima (arquivo grande)</option></select></label>
-  <label>Velocidade do codificador<select id="xp"><option value="veryfast">Rápido</option><option value="medium" selected>Equilibrado</option><option value="slow">Lento (arquivo menor)</option></select></label>
+  const T=total(),pr=XPRE[xSel]||XPRE.yt,tg=pr.lim?xTarget(pr,T):null;
+  const warn=[];
+  if(pr.asp&&pr.asp!==aspect)warn.push(`<p class="note" style="margin:0;color:#ffcf6e">Seu projeto está em ${aspect} e o ${pr.n} pede ${pr.asp}. Se exportar assim, sai em ${aspect}.</p><div class="tgl"><button data-xasp="${pr.asp}">Mudar o projeto pra ${pr.asp}</button>${ASP[aspect][0]>ASP[aspect][1]&&ASP[pr.asp][1]>ASP[pr.asp][0]?'<button data-xrf="1">Reenquadrar (segue a pessoa)</button>':''}</div>`);
+  if(pr.max&&T>pr.max)warn.push(`<p class="note" style="margin:0;color:#ffcf6e">Seu vídeo tem ${fmtT(T)}. ${pr.maxMsg}</p>`);
+  if(tg&&!tg.fits)warn.push(`<p class="note" style="margin:0;color:#ffcf6e">Esse vídeo é longo demais pra caber em ${pr.lim} MB com qualidade. Vai ficar com ~${mbs(tg.est*1e6)}; no WhatsApp, mande como documento (até 2 GB).</p>`);
+  box.innerHTML=`<h2>Exportar vídeo</h2>
+  <div class="chips t" id="xpre">${Object.entries(XPRE).map(([k,v])=>`<button data-xpr="${k}" class="${k===xSel?'on':''}" style="flex-direction:column;gap:2px;min-height:48px"><b style="font-size:12px">${v.n}</b><span style="font-size:10px;color:var(--mu)">${v.sub}</span></button>`).join('')}</div>
+  ${pr.info?`<p class="note" style="margin:0">${pr.info}${tg?` Vai ficar com ~${mbs(Math.min(tg.est,pr.lim)*1e6)} (${tg.res}p).`:''}</p>`:''}
+  ${warn.join('')}
+  <details id="xadv" ${xSel==='custom'?'open':''}><summary style="cursor:pointer;color:var(--mu);font-size:13px">Ajustes manuais</summary><div style="display:grid;gap:10px;margin-top:10px">
+  <label>Resolução<select id="xr">${Object.entries({...RES,480:'480p (leve)'}).sort((a,b)=>a[0]-b[0]).map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select></label>
+  <label>Quadros por segundo<select id="xf"><option>24</option><option>30</option><option>60</option></select></label>
+  <label>Qualidade<select id="xq" ${tg?'disabled':''}><option value="23">Normal (arquivo menor)</option><option value="20">Boa</option><option value="18">Alta</option><option value="14">Máxima (arquivo grande)</option></select></label>
+  <label>Velocidade do codificador<select id="xp"><option value="veryfast">Rápido</option><option value="medium">Equilibrado</option><option value="slow">Lento (arquivo menor)</option></select></label></div></details>
+  <p class="note" style="margin:0">Renderiza quadro a quadro e grava em MP4 (H.264) com o FFmpeg, sem perder quadro.</p>
   <div class="btns"><button id="xC">Cancelar</button><button class="pri" id="xGo">Escolher onde salvar</button></div>`;
   ovl.classList.add('on');$('#xC').onclick=closeBox;
-  $('#xGo').onclick=()=>nativeExport(+$('#xr').value,+$('#xf').value,+$('#xq').value,$('#xp').value);
+  const cu=JSON.parse((()=>{try{return localStorage['recorte:xcustom']||'{}'}catch(e){return'{}'}})());
+  const v=xSel==='custom'?{res:cu.res||1080,fps:cu.fps||30,crf:cu.crf||18,p:cu.p||'medium'}:{res:tg?tg.res:pr.res,fps:pr.fps,crf:pr.crf||18,p:pr.p};
+  $('#xr').value=v.res;$('#xf').value=v.fps;$('#xq').value=v.crf;$('#xp').value=v.p;
+  for(const id of['xr','xf','xq','xp'])$('#'+id).onchange=()=>{const o={res:+$('#xr').value,fps:+$('#xf').value,crf:+$('#xq').value,p:$('#xp').value};try{localStorage['recorte:xcustom']=JSON.stringify(o);localStorage['recorte:xpre']='custom'}catch(e){}xSel='custom';box.querySelectorAll('[data-xpr]').forEach(b=>b.classList.toggle('on',b.dataset.xpr==='custom'))};
+  box.querySelectorAll('[data-xpr]').forEach(b=>b.onclick=()=>{xSel=b.dataset.xpr;try{localStorage['recorte:xpre']=xSel}catch(e){}nativeExportModal()});
+  box.querySelectorAll('[data-xasp]').forEach(b=>b.onclick=()=>{const s0=snap();setAspect(b.dataset.xasp);push(s0);all();nativeExportModal()});
+  box.querySelectorAll('[data-xrf]').forEach(b=>b.onclick=()=>{closeBox();rfModal()});
+  $('#xGo').onclick=()=>{
+    const P0=XPRE[xSel]||XPRE.custom,ex={label:P0.n};
+    if(xSel!=='custom'){ex.ab=P0.ab;if(P0.mr)ex.maxrate=P0.mr;if(P0.lim){const g=xTarget(P0,total());ex.vb=g.vb;ex.lim=P0.lim}}
+    nativeExport(+$('#xr').value,+$('#xf').value,+$('#xq').value,$('#xp').value,ex);
+  };
 }
 // Muda a velocidade sem mudar o tom (WSOLA): recorta pedaços do som e cola alinhando as ondas
 function wsola(chs,rate){
@@ -1881,7 +1921,7 @@ async function mixAudio(T,onp,raw,noFx){
 function seekEl(e,target){return new Promise(r=>{if(Math.abs(e.currentTime-target)<.0005&&e.readyState>=2)return r();let done=false;const f=()=>{if(done)return;done=true;e.removeEventListener('seeked',f);r()};e.addEventListener('seeked',f);setTimeout(f,4000);e.currentTime=target})}
 async function seekAll(){const ps=[];for(const c of clips){if(c.kind!=='scene3d'||trOf(c).hide||!tState(c))continue;for(const o of scrObjs(c)){const e=getScr(o,c);if(!e||e.tagName!=='VIDEO')continue;if(!e.paused)e.pause();const m=media.find(x=>x.id===o.scr3);ps.push(seekEl(e,clamp(o.scr3o+(t-c.start),0,(m?.dur||1e9)-.05)))}}for(const c of clips){if(c.kind!=='video'||trOf(c).hide)continue;if(!tState(c))continue;const e=getEl(c);if(!e)continue;if(!e.paused)e.pause();const m=mOf(c);ps.push(seekEl(e,clamp(src(c,t-c.start),0,(m?.dur||1e9)-.04)))}await Promise.all(ps)}
 let xcancel=false;
-async function nativeExport(res,fps,crf,preset){
+async function nativeExport(res,fps,crf,preset,ex={}){
   const T=total();if(!T)return;
   const[bw,bh]=ASP[aspect],k=res/Math.min(bw,bh),W=even(bw*k),H=even(bh*k),n=Math.max(1,Math.round(T*fps));
   box.innerHTML=`<h2>Exportando…</h2><div class="bar"><i id="pbar"></i></div><p id="ptxt">Preparando o áudio</p><div class="btns"><button id="xC">Cancelar</button></div>`;
@@ -1892,7 +1932,7 @@ async function nativeExport(res,fps,crf,preset){
     let audio=null;try{audio=await mixAudio(T,p=>{$('#ptxt').textContent='Mixando o áudio '+Math.round(p*100)+'%'})}catch(e){console.warn('áudio',e)}
     if(xcancel){back();closeBox();return}
     $('#ptxt').textContent='Escolha onde salvar…';
-    const job=await N.exportBegin({w:W,h:H,fps,crf,preset,audio,name:P.name||'meu-video'});
+    const job=await N.exportBegin({w:W,h:H,fps,crf,preset,audio,name:P.name||'meu-video',vb:ex.vb,maxrate:ex.maxrate,ab:ex.ab});
     if(!job){back();closeBox();return}
     for(const c of clips)if(c.kind==='scene3d')for(const o of scrObjs(c)){const e=getScr(o,c);if(e&&e.tagName==='VIDEO'&&e.readyState<2)await new Promise(r=>{e.addEventListener('loadeddata',r,{once:true});setTimeout(r,5000)})}
     for(const c of clips)if(c.kind==='video'){const e=getEl(c);if(e&&e.readyState<2)await new Promise(r=>{e.addEventListener('loadeddata',r,{once:true});setTimeout(r,5000)})}
@@ -1909,7 +1949,7 @@ async function nativeExport(res,fps,crf,preset){
     $('#ptxt').textContent='Finalizando o arquivo…';
     const r=await N.exportEnd(job.id);back();
     if(!r.ok)throw new Error(r.err||'erro no FFmpeg');
-    box.innerHTML=`<h2>Pronto!</h2><p>Salvo em ${esc(r.path)}</p><div class="btns"><button id="xC">Fechar</button><button class="pri" id="xS">Mostrar na pasta</button></div>`;
+    box.innerHTML=`<h2>Pronto!</h2><p>Salvo em ${esc(r.path)}${r.size?` · ${mbs(r.size)}`:''}${ex.label?` · ${esc(ex.label)}`:''}</p>${ex.lim&&r.size>ex.lim*1e6?`<p class="note" style="color:#ffcf6e">Passou um pouco de ${ex.lim} MB. Exporte de novo com 480p nos ajustes manuais.</p>`:''}<div class="btns"><button id="xC">Fechar</button><button class="pri" id="xS">Mostrar na pasta</button></div>`;
     $('#xC').onclick=closeBox;$('#xS').onclick=()=>N.showInFolder(r.path);
   }catch(e){back();box.innerHTML=`<h2>Deu erro na exportação</h2><p>${esc(e.message||e)}</p><div class="btns"><button id="xC">Fechar</button></div>`;$('#xC').onclick=closeBox}
 }

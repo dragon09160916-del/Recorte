@@ -90,7 +90,10 @@ Vídeos acima de Full HD ganham sozinhos uma **prévia leve**: uma cópia pequen
 
 Chroma key, LUTs, filtros e ajustes de cor rodam na placa de vídeo, em resolução cheia (antes o chroma e o LUT ficavam limitados a 960 px no preview). Em **Ajuste de cor** também tem: exposição, temperatura, tonalidade, realces, sombras, vinheta, nitidez e granulado, além do botão **Zerar ajustes**.
 
+## Presets de exportação
+
+Na hora de exportar, escolha onde o vídeo vai: **YouTube**, **YouTube 4K**, **Shorts**, **Reels/TikTok**, **Instagram feed**, **WhatsApp**, **Discord** ou **Personalizado**. O Recorte acerta formato, resolução e qualidade, avisa se o formato do projeto não bate (com botão pra mudar ou reenquadrar) e, no WhatsApp e no Discord, calcula a qualidade pra caber no limite de tamanho.
+
 ## Próximos passos planejados
 
-- Presets de exportação (YouTube, Reels/TikTok, WhatsApp)
 - Instalador .exe
