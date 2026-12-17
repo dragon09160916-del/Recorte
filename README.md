@@ -54,8 +54,11 @@ Também tem: **tela de vídeo** (TV, celular, tela curva, cartão, cubo, esfera 
 
 Cada cena aceita **vários objetos** (lista "Objetos na cena": texto, forma, modelo e tela, cada um com posição, giro, material e keyframes próprios) e **efeitos de câmera**: brilho (bloom) e profundidade de campo.
 
+## Legenda automática
+
+No botão **Legendas**, use **Gerar legenda automática**. O Whisper escuta o áudio do projeto (ou só do clipe selecionado) e cria as legendas com o tempo certo, no estilo escolhido. Roda no seu PC: cada modelo é baixado uma vez (Rápido ~100 MB, Equilibrado ~300 MB, Máximo ~1 GB, que precisa de placa de vídeo) e depois funciona sem internet.
+
 ## Próximos passos planejados
 
 - Efeitos na placa de vídeo (WebGL) pra chroma key e LUTs mais leves
-- Legenda automática pela fala (Whisper)
 - Prévia em resolução reduzida (proxy) pra vídeos 4K pesados

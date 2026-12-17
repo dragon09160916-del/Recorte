@@ -1066,15 +1066,79 @@ const caps=()=>clips.filter(c=>c.kind==='cap').sort((a,b)=>a.start-b.start);
 const srtT=s=>{const ms=Math.round(s*1000),h=Math.floor(ms/3600000),m=Math.floor(ms/60000)%60,se=Math.floor(ms/1000)%60;return`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(se).padStart(2,'0')},${String(ms%1000).padStart(3,'0')}`};
 function parseSub(txt){const out=[];const re=/(?:(\d+):)?(\d+):(\d+)[,.](\d+)\s*-->\s*(?:(\d+):)?(\d+):(\d+)[,.](\d+)/;const toS=(h,m,s,ms)=>(+h||0)*3600+(+m)*60+(+s)+(+ms)/Math.pow(10,ms.length);
   for(const blk of txt.replace(/\r/g,'').split(/\n\s*\n/)){const ls=blk.split('\n');const i=ls.findIndex(l=>re.test(l));if(i<0)continue;const g=ls[i].match(re);const tx=ls.slice(i+1).join(' ').replace(/<[^>]+>/g,'').trim();if(tx)out.push({s:toS(g[1],g[2],g[3],g[4]),e:toS(g[5],g[6],g[7],g[8]),tx})}return out}
+/* ---------- legenda automática (Whisper) ---------- */
+let wk=null,wkId=0,autoRun='';const wkWait={};
+function whisper(cmd,data,tr){if(!wk){wk=new Worker('./whisper-worker.js',{type:'module'});wk.onmessage=e=>{const d=e.data;
+    if(d.type==='download'){autoMsg(`Baixando o modelo (só na primeira vez): ${(d.loaded/1048576).toFixed(0)} de ${(d.total/1048576).toFixed(0)} MB`,d.loaded/d.total*.3)}
+    else if(d.type==='note')toast(d.text);
+    else if(d.type==='error'){if(wkWait[d.id]){wkWait[d.id].rej(new Error(d.message));delete wkWait[d.id]}else for(const k in wkWait){wkWait[k].rej(new Error(d.message));delete wkWait[k]}}
+    else if(wkWait[d.id]){wkWait[d.id].res(d);delete wkWait[d.id]}};
+    wk.onerror=e=>{for(const k in wkWait){wkWait[k].rej(new Error(e.message||'falha no motor de legenda'));delete wkWait[k]}}}
+  return new Promise((res,rej)=>{const id=++wkId;wkWait[id]={res,rej};wk.postMessage({cmd,id,...data},tr||[])})}
+function autoMsg(txt,p){autoRun=txt;const m=$('#aMsg');m&&(m.textContent=txt);const b=$('#aBar');b&&p!=null&&(b.style.width=Math.round(p*100)+'%')}
+async function to16k(buf,a0,a1){const d=Math.max(.05,a1-a0),oc=new OfflineAudioContext(1,Math.ceil(d*16000),16000),s=oc.createBufferSource();s.buffer=buf;s.connect(oc.destination);s.start(0,Math.max(0,a0),d);const r=await oc.startRendering();return new Float32Array(r.getChannelData(0))}
+function rms(x,a,b){let s=0;for(let i=a;i<b;i+=4)s+=x[i]*x[i];return Math.sqrt(s/Math.max(1,(b-a)/4))}
+function splitQuiet(x,sr=16000){const out=[],W=Math.round(.25*sr),st=Math.round(.05*sr);let s=0;
+  while(x.length-s>30*sr){let best=s+28*sr,bv=1e9;for(let p=s+18*sr;p<s+29*sr-W;p+=st){const v=rms(x,p,p+W);if(v<bv){bv=v;best=p+(W>>1)}}out.push([s,best]);s=best}
+  out.push([s,x.length]);return out}
+const HALL=/amara\.org|legendas?\s+(pela|por)\s+comunidade|^\s*[\[(]?\s*(m[uú]sica|music|aplausos|risos|sil[eê]ncio)\s*[\])]?\s*$|^\s*\.+\s*$/i;
+function buildCaps(segs,maxW){
+  const out=[];segs=segs.filter(g=>g.text&&!HALL.test(g.text.trim()));
+  segs=segs.filter((g,i)=>!(i&&g.text.trim()===segs[i-1].text.trim()));
+  segs.forEach((g,i)=>{const words=g.text.trim().split(/\s+/).filter(Boolean);if(!words.length)return;
+    let e=g.e;const nx=segs[i+1];if(e==null||!(e>g.s))e=g.s+Math.max(.6,words.length*.38);if(nx&&e>nx.s)e=Math.max(g.s+.2,nx.s);
+    const groups=[];let cur=[];for(const w of words){cur.push(w);if(cur.length>=maxW||(/[.!?;:,]$/.test(w)&&cur.length>=Math.min(2,maxW))){groups.push(cur);cur=[]}}if(cur.length)groups.push(cur);
+    if(groups.length>1){const L=groups[groups.length-1],Pv=groups[groups.length-2];if(L.length===1&&Pv.length>2)L.unshift(Pv.pop())}
+    const tot=groups.reduce((a,gr)=>a+gr.join(' ').length+2,0);let t0=g.s;
+    for(const gr of groups){const tx=gr.join(' '),d=(e-g.s)*(tx.length+2)/tot;out.push({text:tx,start:+t0.toFixed(3),dur:+Math.max(.2,d).toFixed(3)});t0+=d}});
+  return out}
+async function autoCaptions(){
+  if(autoRun)return;
+  const model=$('#aMod').value,lang=$('#aLang').value,maxW=+$('#aW').value,srcK=$('#aSrc').value,rep=$('#aRep').checked;
+  try{localStorage.setItem('recorte:auto',JSON.stringify({model,lang,words:maxW,src:srcK}))}catch(e){}
+  $('#aGo').disabled=true;pause();
+  try{
+    autoMsg('Preparando o áudio…',0);
+    let buf,a0=0,a1,map;
+    if(srcK==='sel'){const c=byId(sel);const m=mOf(c);buf=await decodeFor(m);if(!buf)throw new Error('Esse clipe não tem áudio.');a0=c.inP;a1=Math.min(buf.duration,src(c,c.dur));map=s=>c.start+s/c.speed}
+    else{const T=total();buf=await mixAudio(T,null,true);if(!buf)throw new Error('O projeto não tem áudio pra transcrever.');a1=T;map=s=>s}
+    const x=await to16k(buf,a0,a1),parts=splitQuiet(x);
+    autoMsg('Carregando o modelo…',.02);
+    const info=await whisper('load',{model});
+    const segs=[];
+    for(let i=0;i<parts.length;i++){
+      const[p0,p1]=parts[i];autoMsg(`Ouvindo e escrevendo… parte ${i+1} de ${parts.length}${info.device==='webgpu'?' (placa de vídeo)':''}`,.3+.7*i/parts.length);
+      if(rms(x,p0,p1)<.004)continue;
+      const sub=x.slice(p0,p1),r=await whisper('chunk',{audio:sub,lang},[sub.buffer]),off=p0/16000;
+      for(const ch of r.chunks||[]){const ts=ch.timestamp||[];if(ts[0]==null)continue;segs.push({s:map(off+ts[0]),e:ts[1]!=null?map(off+ts[1]):null,text:ch.text||''})}
+      if(!(r.chunks||[]).length&&r.text?.trim())segs.push({s:map(off),e:map(p1/16000),text:r.text});
+    }
+    const caps=buildCaps(segs.sort((a,b)=>a.s-b.s),maxW);
+    if(!caps.length)throw new Error('Não encontrei fala no áudio.');
+    commit(()=>{if(rep)clips=clips.filter(c=>c.kind!=='cap');for(const k of caps)clips.push(mk('cap',{...k,track:0}))});
+    autoRun='';autoMsg(`Pronto! ${caps.length} legendas criadas. Dá pra corrigir qualquer palavra com duplo clique na tela.`,1);
+    const ta=$('#capTx');ta&&(ta.value=caps.map(c=>c.text).join('\n'));toast('Legenda automática pronta');
+  }catch(e){autoRun='';const m=String(e.message||e);autoMsg(/fetch|network|Failed to load|ERR_/i.test(m)?'Não consegui baixar o modelo. Confira a internet (ela só é necessária na primeira vez de cada modelo).':'Deu erro: '+m,0);console.error(e)}
+  finally{autoRun='';const b=$('#aGo');b&&(b.disabled=false)}
+}
 function capModal(){
   pause();
-  box.innerHTML=`<h2>Legendas</h2><p>Uma legenda por linha. Distribua automaticamente, marque o tempo de cada linha tocando o vídeo, ou importe um arquivo .srt.</p><textarea id="capTx" aria-label="Linhas da legenda">${esc(caps().map(c=>c.text).join('\n'))}</textarea>
+  const sm=byId(sel),selMed=sm&&isMed(sm);let ao={};try{ao=JSON.parse(localStorage.getItem('recorte:auto')||'{}')}catch(e){}
+  const autoH=N?`<div style="background:var(--pn2);border:1px solid var(--ln);border-radius:12px;padding:12px;display:grid;gap:10px"><h3 style="margin:0">Legenda automática (Whisper)</h3><p>Escuta o áudio e escreve as legendas com o tempo certo. Roda no seu PC: o modelo é baixado só na primeira vez.</p>
+    <label>Áudio<select id="aSrc"><option value="mix">Todo o áudio do projeto</option>${selMed?`<option value="sel" ${ao.src==='sel'?'selected':''}>Só o clipe selecionado (${esc(sm.name)})</option>`:''}</select></label>
+    <label>Modelo<select id="aMod"><option value="base">Rápido (baixa uns 100 MB)</option><option value="small">Equilibrado (baixa uns 300 MB)</option><option value="turbo">Máximo (baixa uns 1 GB, precisa de placa de vídeo)</option></select></label>
+    <label>Idioma da fala<select id="aLang"><option value="portuguese">Português</option><option value="english">Inglês</option><option value="spanish">Espanhol</option><option value="auto">Detectar sozinho</option></select></label>
+    <label>Palavras por legenda<select id="aW">${[1,2,3,4,5,6,8,10].map(n=>`<option>${n}</option>`).join('')}</select></label>
+    <label class="ck"><input type="checkbox" id="aRep" checked> Substituir as legendas que já existem</label>
+    <button class="pri" id="aGo">Gerar legenda automática</button><div class="bar"><i id="aBar"></i></div><p id="aMsg"></p></div>`:'<p>A legenda automática pela fala funciona no programa do Recorte (Electron).</p>';
+  box.innerHTML=`<h2>Legendas</h2>${autoH}<p>Ou escreva uma legenda por linha. Distribua automaticamente, marque o tempo de cada linha tocando o vídeo, ou importe um arquivo .srt.</p><textarea id="capTx" aria-label="Linhas da legenda">${esc(caps().map(c=>c.text).join('\n'))}</textarea>
   <div class="btns"><button class="pri" id="cLive">Marcar no play</button><button id="cDist">Distribuir no vídeo</button></div>
   <div class="btns"><button id="cImp">Importar .srt / .vtt</button><button id="cExp">Exportar .srt</button><button id="cClr">Apagar todas</button></div>
   <p id="cMsg"></p><div class="btns"><button id="xC">Fechar</button></div>`;
   ovl.classList.add('on');
   const lines=()=>$('#capTx').value.split('\n').map(s=>s.trim()).filter(Boolean);
   $('#xC').onclick=closeBox;
+  if(N){$('#aMod').value=ao.model||'small';$('#aLang').value=ao.lang||'portuguese';$('#aW').value=String(ao.words||4);$('#aGo').onclick=autoCaptions;if(autoRun){$('#aGo').disabled=true;$('#aMsg').textContent=autoRun}}
   $('#cDist').onclick=()=>{const L=lines();if(!L.length)return;const mi=mainIdx();const end=clips.filter(c=>c.track===mi).reduce((a,c)=>Math.max(a,c.start+c.dur),0)||total()||L.length*2.5;const W=L.map(s=>s.length+8),sum=W.reduce((a,b)=>a+b,0);commit(()=>{clips=clips.filter(c=>c.kind!=='cap');let s=0;L.forEach((tx,i)=>{const d=end*W[i]/sum;clips.push(mk('cap',{text:tx,start:s,dur:d,track:0}));s+=d})});closeBox()};
   $('#cLive').onclick=()=>{const L=lines();if(!L.length){$('#cMsg').textContent='Escreva as linhas primeiro.';return}closeBox();liveStart(L)};
   $('#cImp').onclick=()=>$('#srtFile').click();
@@ -1234,7 +1298,7 @@ function wavOf(ab){const ch=ab.numberOfChannels,n=ab.length,sr=ab.sampleRate,buf
   ws(0,'RIFF');v.setUint32(4,36+n*ch*2,true);ws(8,'WAVE');ws(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,ch,true);v.setUint32(24,sr,true);v.setUint32(28,sr*ch*2,true);v.setUint16(32,ch*2,true);v.setUint16(34,16,true);ws(36,'data');v.setUint32(40,n*ch*2,true);
   const d=[];for(let c=0;c<ch;c++)d.push(ab.getChannelData(c));let o=44;for(let i=0;i<n;i++)for(let c=0;c<ch;c++){const x=Math.max(-1,Math.min(1,d[c][i]));v.setInt16(o,x<0?x*32768:x*32767,true);o+=2}return buf}
 async function decodeFor(m){if(m.ab!==undefined)return m.ab;try{const tmp=new OfflineAudioContext(2,1,48000);const b=await getBlob(m);m.ab=b?await tmp.decodeAudioData(await b.arrayBuffer()):null}catch(e){m.ab=null}return m.ab}
-async function mixAudio(T,onp){
+async function mixAudio(T,onp,raw){
   const sr=48000,len=Math.ceil(T*sr);if(len<1)return null;
   const oc=new OfflineAudioContext(2,len,sr);let any=false;const lim=oc.createDynamicsCompressor();lim.threshold.value=-1.5;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=.003;lim.release.value=.12;lim.connect(oc.destination);
   const voiceAt=tt=>{let v=0;for(const c of clips){if(!isMed(c)||c.duck||c.vol<=0||trOf(c).mute)continue;if(tt>=c.start&&tt<c.start+c.dur)v=Math.max(v,peakAt(mOf(c),src(c,tt-c.start))*c.vol)}return v};
@@ -1253,7 +1317,7 @@ async function mixAudio(T,onp){
     s.start(a0,off,Math.max(.01,Math.min(span,ab.duration-off)));any=true;
   }
   if(!any)return null;
-  return wavOf(await oc.startRendering());
+  const rb=await oc.startRendering();return raw?rb:wavOf(rb);
 }
 function seekEl(e,target){return new Promise(r=>{if(Math.abs(e.currentTime-target)<.0005&&e.readyState>=2)return r();let done=false;const f=()=>{if(done)return;done=true;e.removeEventListener('seeked',f);r()};e.addEventListener('seeked',f);setTimeout(f,4000);e.currentTime=target})}
 async function seekAll(){const ps=[];for(const c of clips){if(c.kind!=='scene3d'||trOf(c).hide||!tState(c))continue;for(const o of scrObjs(c)){const e=getScr(o,c);if(!e||e.tagName!=='VIDEO')continue;if(!e.paused)e.pause();const m=media.find(x=>x.id===o.scr3);ps.push(seekEl(e,clamp(o.scr3o+(t-c.start),0,(m?.dur||1e9)-.05)))}}for(const c of clips){if(c.kind!=='video'||trOf(c).hide)continue;if(!tState(c))continue;const e=getEl(c);if(!e)continue;if(!e.paused)e.pause();const m=mOf(c);ps.push(seekEl(e,clamp(src(c,t-c.start),0,(m?.dur||1e9)-.04)))}await Promise.all(ps)}
