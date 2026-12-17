@@ -62,6 +62,11 @@ No botão **Legendas**, use **Gerar legenda automática**. O Whisper escuta o á
 
 Num clipe de vídeo ou foto, abra **Remover fundo (IA)** e clique em **Analisar e remover fundo**. O Recorte analisa o clipe uma vez (o modelo de ~25 MB é baixado na primeira vez) e guarda o resultado. Depois ajuste borda, dureza e suavização, ou use "Inverter" pra apagar a pessoa e deixar o fundo. Com "Fundo: Desfocado" vira um retrato; com outro vídeo numa trilha de baixo, troca o cenário.
 
+## Rotação 3D e redução de ruído
+
+- **Rotação 3D** em vídeos e fotos: inclinar, deitar, virar carta, girar sem parar, aproximar e perspectiva, com keyframes.
+- **Reduzir ruído (IA)** no clipe de áudio ou vídeo: tira chiado e barulho de fundo da voz (Leve, Média ou Forte). Funciona sem internet.
+
 ## Próximos passos planejados
 
 - Efeitos na placa de vídeo (WebGL) pra chroma key e LUTs mais leves

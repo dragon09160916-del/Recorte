@@ -44,3 +44,10 @@ Editor de vídeo em Electron. O dono do projeto fala português; responda e escr
 - `analyzeSeg(c)` analisa o trecho usado do clipe em `bgrFps` quadros/s (10, 15 ou 30) e guarda em `segs[mediaId] = {fps,w,h,frames:{indice: Uint8Array}}`, salvo no IndexedDB como `seg:<mediaId>`. Dá pra parar e continuar.
 - `applySeg(c,im,sw,sh)` acha a máscara pelo tempo de origem (`src(c,l)*fps`), mistura as duas mais próximas, aplica a curva de borda e dureza (`bgrE`, `bgrH`, `bgrI` inverte), suaviza (`bgrF`) e recorta com `destination-in`.
 - Modo de teste sem modelo: `localStorage['recorte:segfake']='1'` faz o worker devolver uma elipse.
+
+## Rotação 3D de vídeos e fotos
+- `warp()` desenha a camada (com máscara, filtro e borda, via a função `local(X)`) num canvas plano e projeta com WebGL próprio (sem Three.js): matriz `T·Rz·Ry·Rx` em pixels, câmera em `D=(H/2)/tan(persp/2)`, então sem rotação o resultado é idêntico ao 2D. Campos: `r3x r3y z3` (em `KP`, com keyframe), `persp`, `spinY` (°/s), `r3s` (sombreamento pelo ângulo). Só entra no caminho WebGL se `has3D(c,l)`.
+
+## Redução de ruído
+- `app/denoise-worker.js` com RNNoise (`app/vendor/rnnoise/rnnoise.js`, WASM embutido, funciona offline). Áudio mono 48 kHz em quadros de 480; o RNNoise atrasa 960 amostras (20 ms) e o worker compensa. `wet` = força (0,5 / 0,8 / 1).
+- `denoiseClip(c,wet)` gera uma mídia nova `(sem ruído)` em WAV (salva no IndexedDB), troca o `mid` do clipe de áudio (guarda o original em `dnFrom`) ou, num vídeo, separa o áudio já limpo. `undoDenoise(c)` volta.
