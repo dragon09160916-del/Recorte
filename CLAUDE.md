@@ -91,3 +91,10 @@ Editor de vídeo em Electron. O dono do projeto fala português; responda e escr
 - Último preset em localStorage `recorte:xpre`; ajustes manuais em `recorte:xcustom`.
 - Limites conferidos em dez/2026: Shorts até 3 min e 1080p; Reels acima de 3 min não são recomendados pra quem não segue; WhatsApp 100 MB a 720p (64 MB a 480p em internet lenta; documento até 2 GB); Discord grátis 20 MB (desde ago/2026).
 
+## Ajuda
+- Textos em `app/ajuda.js` (`window.AJUDA`: id, cat, t, b em HTML, go opcional `[rótulo, ação]`), carregado antes do script principal. Pra mudar a ajuda, edite só esse arquivo.
+- `helpModal(id)` (index.html, seção "ajuda"): lista por categoria + busca sem acento (`norm`) + conteúdo; botão "ir pra função" usa `HELPGO` (rf, cap, 3d, snd, exp, px). Abre com o botão `#helpBtn` (topo) ou F1.
+- Cada seção do painel (`G2`) ganha um "?" quando a chave está em `HELPG` (mapa seção → tópico); o clique é pego na captura (`data-help`) pra não abrir/fechar o `<details>`.
+- Primeira vez: toast de 6 s apontando pra Ajuda (localStorage `recorte:helpSeen`). `toast(texto, ms)` agora aceita duração.
+- Ao criar uma função nova: adicione o tópico em ajuda.js, a seção em `HELPG` e, se tiver atalho, a linha em "Atalhos do teclado".
+

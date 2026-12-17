@@ -39,6 +39,7 @@ header select{background:var(--pn2);border:1px solid var(--ln);border-radius:9px
 <header>
   <div class="logo"><b></b>Recorte</div>
   <div class="pj"><input id="pname" aria-label="Nome do projeto" value="Projeto de exemplo"><span id="status"></span></div>
+  <button id="helpBtn" title="Ajuda (F1)"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .8c0 1.7-2.5 2.2-2.5 3.8M12 17.2v.1"/></svg><span class="hide-s">Ajuda</span></button>
   <button id="projBtn" title="Projetos"><svg class="i" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="hide-s">Projetos</span></button>
   <select id="aspect" aria-label="Formato do vídeo">
     <option value="16:9">16:9</option><option value="9:16">9:16</option><option value="1:1">1:1</option><option value="4:5">4:5</option><option value="4:3">4:3</option><option value="21:9">21:9</option>
@@ -283,6 +284,21 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:5px;padding:1
 .sx{display:flex;gap:4px}.sx button{min-height:36px;font-size:12px}.sx button:first-child{flex:1;justify-content:flex-start;padding:0 10px}.sx button:last-child{width:36px;padding:0}
 .sx button.on{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac)}
 .box h3{font:700 13px/1.2 Manrope,sans-serif;margin:6px 0 0;color:var(--mu)}
+.grp summary .hq{margin-left:auto;width:20px;height:20px;min-height:20px;padding:0;border-radius:50%;font:700 11px/1 Manrope,sans-serif;color:var(--mu);background:transparent;border:1px solid var(--ln)}
+.grp summary .hq:hover{color:#fff;border-color:var(--ac)}
+.box.wide{width:min(860px,100%)}
+.hlp{display:grid;grid-template-columns:230px 1fr;gap:14px;min-height:0}
+.hlp nav{display:flex;flex-direction:column;gap:2px;max-height:min(62vh,560px);overflow-y:auto;padding-right:4px}
+.hlp nav h4{flex-shrink:0;font:700 11px/1 Manrope,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--mu);margin:10px 0 4px}
+.hlp nav button{flex-shrink:0;justify-content:flex-start;min-height:32px;height:auto;font-size:13px;line-height:1.3;padding:6px 10px;white-space:normal;background:transparent;border-color:transparent;text-align:left}
+#hSearch{background:var(--pn2);border:1px solid var(--ln);border-radius:10px;color:var(--tx,#fff);padding:10px 12px;font:14px/1.2 inherit;outline:none}#hSearch:focus{border-color:var(--ac)}
+.hlp nav button.on{background:#4c8dff22;border-color:var(--ac);color:#fff}
+.hlp article{max-height:min(62vh,560px);overflow-y:auto;font-size:14px;line-height:1.55}
+.hlp article h3{font:800 18px/1.25 Manrope,sans-serif;margin:0 0 8px;color:#fff}
+.hlp article ol,.hlp article ul{padding-left:20px;margin:6px 0;display:grid;gap:6px}
+.hlp article .tip{background:var(--pn2);border:1px solid var(--ln);border-radius:10px;padding:8px 12px;color:var(--mu);font-size:13px}
+.hlp kbd{background:var(--pn2);border:1px solid var(--ln);border-bottom-width:2px;border-radius:5px;padding:0 5px;font:600 12px/1.6 ui-monospace,monospace}
+@media(max-width:700px){.hlp{grid-template-columns:1fr}.hlp nav{max-height:180px}}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .grid button{flex-direction:column;min-height:84px;padding:8px;gap:6px;font-size:12px;color:var(--mu)}
 .grid button canvas{width:100%;height:auto;aspect-ratio:16/9;border-radius:6px;background:#0b0c0e}
@@ -293,6 +309,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:5px;padding:1
 <input type="file" id="projFile" accept=".recorte,application/json" hidden>
 <input type="file" id="srtFile" accept=".srt,.vtt,text/plain" hidden>
 
+<script src="./ajuda.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -341,7 +358,7 @@ const trOf=c=>P.tracks[c.track]||{};
 const hex=h=>{const n=parseInt(h.slice(1,7),16);return[n>>16&255,n>>8&255,n&255]};
 const fontList=()=>[...FONTS,...userFonts.map(f=>[f.family,f.family])];
 const fontOpts=(cur,def)=>(def?`<option value="" ${!cur?'selected':''}>${def}</option>`:'')+fontList().map(([v,n])=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(n)}</option>`).join('')+'<option value="__add">+ Importar fonte…</option>';
-let toastT=0;function toast(s){const e=$('#toast');e.textContent=s;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2200)}
+let toastT=0;function toast(s,ms=2200){const e=$('#toast');e.textContent=s;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),ms)}
 
 try{window.claude?.use?.('downloads').then(d=>dl=d).catch(()=>{})}catch(e){}
 
@@ -1121,6 +1138,7 @@ $('#undo').onclick=undo;$('#redo').onclick=redo;
 function setAspect(a){aspect=ASP[a]?a:'16:9';const[w,h]=ASP[aspect];cv.width=w;cv.height=h;$('#aspect').value=aspect}
 $('#aspect').onchange=e=>{const was=ASP[aspect],s=snap();setAspect(e.target.value);push(s);const nw=ASP[aspect];if(was[0]>was[1]&&nw[1]>nw[0]&&clips.some(isVis))toast('Dica: use "Reenquadrar" pra câmera seguir a pessoa')};
 document.addEventListener('keydown',e=>{
+  if(e.key==='F1'){e.preventDefault();helpModal();return}
   if(live&&(e.key==='Enter'||e.key==='Escape')&&!e.target.matches('textarea')){e.preventDefault();e.key==='Enter'?liveMark():liveStop();return}
   if(e.key==='Escape'&&picking){picking=false;cv.classList.remove('pick');return}
   if(e.target.matches('input,textarea,select'))return;
@@ -1165,7 +1183,9 @@ function RC(k,l,mn,mx,st){return `<div class="rw"><span>${l}</span><input type="
 const SEL=(k,l,opts,cur)=>`<div class="rw w"><span>${l}</span><select data-k="${k}">${opts}</select></div>`;
 const optsOf=(o,cur)=>Object.entries(o).map(([k,n])=>`<option value="${k}" ${k===cur?'selected':''}>${n}</option>`).join('');
 const COL=(k,l)=>{const c=byId(sel);return `<div class="rw w"><span>${l}</span><input type="color" data-k="${k}" value="${c[k]}"></div>`};
-const G2=(key,title,body,id)=>`<details class="grp" data-g="${key}" ${id?`id="${id}"`:''} ${closedG.has(key)?'':'open'}><summary>${title}</summary>${body}</details>`;
+// cada seção do painel → tópico da Ajuda
+const HELPG={ck:'chroma',bgr:'fundo',cor:'cor',flt:'cor',vfx:'voz',eq:'voz',dn:'ruido',vel:'velocidade',pos:'keyframes',tr:'transicoes',fd:'transicoes',anim:'texto',ctx:'texto',txt:'texto',shp:'texto',capst:'legendas',pip:'pip',mask:'pip',bl2:'pip',bg:'formato',r3m:'rot3d',c3:'cena3d',h3:'cena3d',l3:'cena3d',m3:'cena3d',o3:'cena3d',p3:'cena3d',fx3:'cena3d',snd:'audio',mix:'audio',beat:'audio',mk:'timeline',trk:'timeline',keys:'atalhos',mkeys:'atalhos'};
+const G2=(key,title,body,id)=>`<details class="grp" data-g="${key}" ${id?`id="${id}"`:''} ${closedG.has(key)?'':'open'}><summary>${title}${HELPG[key]&&window.AJUDA?`<button class="hq" data-help="${HELPG[key]}" title="Como funciona">?</button>`:''}</summary>${body}</details>`;
 function capStyleHTML(){return G2('capst','Estilo de todas as legendas',`<div class="chips t">${Object.entries(CST).map(([k,n])=>`<button data-cst="${k}" class="${P.cap.st===k?'on':''}">${n}</button>`).join('')}</div><div style="height:10px"></div><div class="rw w"><span>Fonte</span><select data-ck="font">${fontOpts(P.cap.font,'Padrão do estilo')}</select></div>${RC('size','Tamanho',3,14,.5)}${RC('y','Altura',-45,45,1)}<div class="rw w"><span>Destaque</span><input type="color" data-ck="hl" value="${P.cap.hl}"></div><div class="tgl"><button data-cup="1" class="${P.cap.upper?'on':''}">MAIÚSCULAS</button><button data-capedit="1">Editor de legendas</button></div>`)}
 function trackProps(){
   const i=selTrack,x=P.tracks[i];if(!x)return'';
@@ -1682,7 +1702,30 @@ $('#lutl').addEventListener('click',async e=>{const b=e.target.closest('[data-rm
 
 /* ---------- arquivos ---------- */
 const box=$('#box'),ovl=$('#ovl');
-function closeBox(){ovl.classList.remove('on')}
+function closeBox(){ovl.classList.remove('on');box.classList.remove('wide')}
+/* ---------- ajuda ---------- */
+let helpCur='inicio';
+const norm=x=>String(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const HELPGO={rf:()=>rfModal(),cap:()=>capModal(),'3d':()=>$('#b3dBtn').click(),snd:()=>sndModal(),exp:()=>$('#expBtn').click(),px:()=>pxModal()};
+function helpModal(id){
+  const A=window.AJUDA||[];if(!A.length)return;if(id&&A.some(x=>x.id===id))helpCur=id;
+  try{localStorage['recorte:helpSeen']='1'}catch(e){}
+  pause();box.classList.add('wide');
+  box.innerHTML=`<h2>Ajuda</h2><input id="hSearch" type="search" placeholder="Buscar: legenda, chroma, velocidade…" style="width:100%">
+  <div class="hlp"><nav id="hNav"></nav><article id="hArt"></article></div><div class="btns"><button id="xC">Fechar</button></div>`;
+  ovl.classList.add('on');$('#xC').onclick=closeBox;
+  const nav=(q='')=>{const qq=norm(q.trim());const L=A.filter(x=>!qq||norm(x.t+' '+x.cat+' '+x.b.replace(/<[^>]+>/g,' ')).includes(qq));let h='',cat='';
+    for(const x of L){if(x.cat!==cat){cat=x.cat;h+=`<h4>${cat}</h4>`}h+=`<button data-ht="${x.id}" class="${x.id===helpCur?'on':''}">${x.t}</button>`}
+    $('#hNav').innerHTML=h||'<p class="note">Nada encontrado. Tenta outra palavra.</p>';if(L.length&&!L.some(x=>x.id===helpCur)){helpCur=L[0].id;show()}};
+  const show=()=>{const x=A.find(y=>y.id===helpCur)||A[0];$('#hArt').innerHTML=`<h3>${x.t}</h3>${x.b}${x.go&&(HELPGO[x.go[1]])&&(x.go[1]!=='px'||(N&&N.proxySize))?`<div class="btns" style="margin-top:12px"><button class="pri" data-hgo="${x.go[1]}">${x.go[0]}</button></div>`:''}`;$('#hArt').scrollTop=0;box.querySelectorAll('[data-ht]').forEach(b=>b.classList.toggle('on',b.dataset.ht===helpCur))};
+  $('#hNav').onclick=e=>{const b=e.target.closest('[data-ht]');if(b){helpCur=b.dataset.ht;show()}};
+  $('#hArt').onclick=e=>{const b=e.target.closest('[data-hgo]');if(b){closeBox();HELPGO[b.dataset.hgo]()}};
+  $('#hSearch').oninput=e=>nav(e.target.value);
+  nav();show();
+}
+$('#helpBtn').onclick=()=>helpModal();
+document.addEventListener('click',e=>{const b=e.target.closest('[data-help]');if(!b)return;e.preventDefault();e.stopPropagation();helpModal(b.dataset.help)},true);
+
 /* ---------- músicas e efeitos sonoros (gerados por código, livres) ---------- */
 let SND=null,sndSrc=null,sndTab='sfx';const sfxCache=new Map();
 const msx={style:'lofi',len:'video',seed:Math.floor(Math.random()*1e5)+1,buf:null,info:null,busy:false};
@@ -1988,6 +2031,7 @@ async function demo(){
     if(!ok){try{const l=(await req(store('projects').getAll())).sort((a,b)=>b.updated-a.updated);if(l[0])ok=await loadProject(l[0].id)}catch(e){}}}
   if(!ok){await demo();renderBin();all();if(idb)saveNow();else status('Sem salvamento automático')}
   requestAnimationFrame(loop);
+  try{if(!localStorage['recorte:helpSeen'])setTimeout(()=>toast('Primeira vez aqui? O botão Ajuda (ou F1) explica cada função.',6000),1500)}catch(e){}
   if(N&&N.takeOpenFile){N.onOpenFile(openRecortePath);const fp=await N.takeOpenFile();if(fp)openRecortePath(fp)}
 })();
 addEventListener('resize',()=>renderTL());

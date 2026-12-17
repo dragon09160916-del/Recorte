@@ -1,0 +1,180 @@
+// Recorte · textos da Ajuda
+// Cada tópico: id, cat (grupo na lista), t (título), b (HTML curto), go (opcional: botão que abre a função).
+// Pra editar a ajuda, é só mexer aqui. Os "?" do painel apontam pra estes ids (veja HELPG no index.html).
+window.AJUDA = [
+  { id: 'inicio', cat: 'Começando', t: 'Primeiros passos', b: `
+<ol>
+<li>Clique em <b>Importar arquivos</b> (ou arraste vídeos, fotos e músicas pra coluna <b>Mídia</b>).</li>
+<li>Em cada arquivo: <b>+ Principal</b> coloca no fim da trilha principal; <b>+ Sobrepor</b> coloca no cursor, numa trilha por cima; <b>+ Trilha de áudio</b> pra músicas.</li>
+<li>Clique num clipe da timeline: os ajustes dele aparecem na coluna da direita.</li>
+<li><kbd>Espaço</kbd> toca e pausa. Quando estiver pronto, clique em <b>Exportar</b>, no canto de cima.</li>
+</ol>
+<p class="tip">Tudo é salvo sozinho. Os <b>?</b> ao lado de cada seção do painel abrem a explicação daquela função.</p>` },
+
+  { id: 'timeline', cat: 'Começando', t: 'Timeline, cortes e trilhas', b: `
+<ul>
+<li><b>Mover:</b> arraste o clipe. <b>Encurtar:</b> puxe a borda esquerda ou direita.</li>
+<li><b>Dividir</b> (<kbd>S</kbd>) corta no cursor. <b>Apagar</b> (<kbd>Del</kbd>) tira o clipe; <b>Apagar e fechar</b> (<kbd>Shift</kbd>+<kbd>Del</kbd>) também puxa o resto pra fechar o buraco.</li>
+<li><b>Vários de uma vez:</b> <kbd>Ctrl</kbd>/<kbd>Shift</kbd> + clique, arraste um retângulo no fundo da timeline, ou <kbd>Ctrl</kbd>+<kbd>A</kbd>. Dá pra copiar, recortar e colar (<kbd>Ctrl</kbd>+<kbd>C</kbd>/<kbd>X</kbd>/<kbd>V</kbd>).</li>
+<li><b>Ímã:</b> gruda os clipes nas bordas e nos marcadores. <b>Marcador</b> (<kbd>M</kbd>) marca um ponto (por exemplo, uma batida da música).</li>
+<li><b>Trilhas:</b> as de cima aparecem na frente das de baixo. O botão <b>Trilha</b> cria uma nova. No nome da trilha: olho (mostrar), cadeado (travar), som (mudo). Clicar no nome abre o mixer.</li>
+</ul>` },
+
+  { id: 'projetos', cat: 'Começando', t: 'Projetos e salvamento', b: `
+<ul>
+<li>O Recorte salva sozinho enquanto você edita. <kbd>Ctrl</kbd>+<kbd>S</kbd> força um salvamento na hora.</li>
+<li>Em <b>Projetos</b>: criar um novo, abrir outro, ou baixar o projeto como arquivo <b>.recorte</b> (pra backup ou pra levar pra outro PC). Marque <b>Incluir mídias</b> pra levar os vídeos junto, dentro do arquivo.</li>
+<li>No Recorte instalado, dois cliques num arquivo <b>.recorte</b> abre o projeto.</li>
+</ul>
+<p class="tip">As mídias ficam onde estão no disco: não mova nem apague os vídeos originais de um projeto em andamento.</p>` },
+
+  { id: 'formato', cat: 'Começando', t: 'Formato do vídeo (16:9, 9:16…)', b: `
+<ul>
+<li>O seletor no topo (<b>16:9</b>) muda o formato: 9:16 pra Reels/TikTok/Shorts, 1:1 quadrado, 4:5 pro feed.</li>
+<li>Passou um vídeo horizontal pra vertical? O <b>Reenquadrar</b> faz a câmera seguir a pessoa sozinho.</li>
+<li>Em <b>Fundo e mesclagem</b> você escolhe o que aparece nas sobras: fundo desfocado do próprio vídeo ou uma cor.</li>
+</ul>`, go: ['Reenquadrar', 'rf'] },
+
+  { id: 'velocidade', cat: 'Edição', t: 'Velocidade e câmera lenta', b: `
+<ul>
+<li>Selecione o clipe e use os botões de <b>Velocidade</b> (0.25× a 4×) ou o controle <b>Personalizada</b>.</li>
+<li><b>Curva</b> faz rampas (acelerar ou desacelerar aos poucos).</li>
+<li><b>Mantendo o tom da voz</b>: acelera sem a voz ficar fina (ou grossa, na câmera lenta).</li>
+<li>Na trilha principal, os clipes que vêm depois andam junto pra não abrir buraco.</li>
+</ul>` },
+
+  { id: 'keyframes', cat: 'Edição', t: 'Keyframes (animar posição, tamanho…)', b: `
+<ol>
+<li>Coloque o cursor no momento em que a animação começa e ajuste <b>Posição e keyframes</b> (posição, tamanho, giro, opacidade).</li>
+<li>Clique no losango ◆ ao lado do valor pra marcar um keyframe (ou <kbd>K</kbd> pra marcar tudo).</li>
+<li>Ande com o cursor e mude o valor: o Recorte cria o movimento entre os dois pontos.</li>
+</ol>
+<p class="tip">Dá pra arrastar o texto ou a foto direto na tela de preview.</p>` },
+
+  { id: 'transicoes', cat: 'Edição', t: 'Transições e fade', b: `
+<ul>
+<li>Encoste um clipe no fim de outro, na mesma trilha. Depois, em <b>Transição de entrada</b>, escolha o efeito e a duração.</li>
+<li><b>Fade</b> faz o clipe aparecer e sumir aos poucos (imagem e som juntos).</li>
+</ul>` },
+
+  { id: 'texto', cat: 'Edição', t: 'Textos, modelos e elementos', b: `
+<ul>
+<li><b>Texto</b> cria um texto no cursor. Duplo clique no texto, na tela, pra editar.</li>
+<li><b>Modelos</b> traz títulos prontos; <b>Elementos</b> traz formas e figurinhas.</li>
+<li><b>Animação de entrada</b> faz o texto surgir (pop, digitando…).</li>
+<li><b>Suas fontes:</b> em <b>Minhas fontes</b> → <b>Importar fonte</b> (.ttf, .otf). Elas ficam salvas pros próximos projetos.</li>
+</ul>` },
+
+  { id: 'legendas', cat: 'Edição', t: 'Legendas (automáticas ou digitadas)', b: `
+<ul>
+<li>Clique em <b>Legendas</b>. A <b>Legenda automática</b> escuta o áudio e escreve tudo com o tempo certo. Roda no seu PC: o modelo é baixado só na primeira vez (o "Rápido" tem uns 100 MB).</li>
+<li>Prefere digitar? Cole o texto, aperte play e marque cada frase com <kbd>Enter</kbd> enquanto o vídeo toca.</li>
+<li><b>Estilo de todas as legendas</b> muda a fonte, a cor e a posição de uma vez só.</li>
+</ul>`, go: ['Abrir Legendas', 'cap'] },
+
+  { id: 'pip', cat: 'Edição', t: 'Picture-in-picture, máscara e mesclagem', b: `
+<ul>
+<li>Use <b>+ Sobrepor</b> pra pôr um vídeo por cima de outro e <b>Picture-in-picture</b> pra mandar pro canto com um clique.</li>
+<li><b>Máscara e borda</b> recorta em círculo, retângulo arredondado etc., com borda colorida.</li>
+<li><b>Mesclagem</b> combina a camada com a de baixo (clarear, multiplicar, sobrepor…).</li>
+</ul>` },
+
+  { id: 'cor', cat: 'Cor e efeitos', t: 'Cor, filtros e LUTs', b: `
+<ul>
+<li><b>Ajuste de cor:</b> brilho, contraste, saturação, exposição, temperatura (mais quente ou mais frio), tonalidade, realces, sombras, vinheta, nitidez e granulado. <b>Zerar ajustes</b> volta ao original.</li>
+<li><b>Filtro:</b> estilos prontos (Cinema, Vintage, P&amp;B…).</li>
+<li><b>LUT:</b> em <b>Meus LUTs</b>, importe arquivos <b>.cube</b> (os mesmos do Premiere e do DaVinci) e aplique no clipe.</li>
+</ul>
+<p class="tip">Tudo isso roda na placa de vídeo, em resolução cheia.</p>` },
+
+  { id: 'chroma', cat: 'Cor e efeitos', t: 'Chroma key (fundo verde)', b: `
+<ol>
+<li>Ponha o vídeo com fundo verde numa trilha <b>acima</b> do fundo novo.</li>
+<li>Em <b>Chroma key</b>, ligue e clique em <b>Escolher cor na tela</b>; depois clique no verde do vídeo.</li>
+<li>Ajuste a força até o verde sumir e a suavidade pra borda ficar natural.</li>
+</ol>
+<p class="tip">Fundo azul também funciona: é só escolher a cor azul.</p>` },
+
+  { id: 'fundo', cat: 'Cor e efeitos', t: 'Remover fundo com IA (sem tela verde)', b: `
+<ul>
+<li>Em <b>Remover fundo (IA)</b>, ligue: o Recorte analisa o vídeo e separa a pessoa do fundo. A primeira análise demora um pouco; depois fica salva.</li>
+<li>Coloque o que quiser numa trilha abaixo pra virar o novo fundo, ou use as opções do painel pra desfocar o fundo original.</li>
+<li>Funciona melhor com uma pessoa bem visível.</li>
+</ul>` },
+
+  { id: 'rot3d', cat: 'Cor e efeitos', t: 'Rotação 3D de fotos e vídeos', b: `
+<ul>
+<li>Em <b>Rotação 3D</b>, gire o clipe pra frente/trás e pros lados, aproxime ou afaste, e ajuste a perspectiva.</li>
+<li>Dá pra animar com keyframes ou deixar girando sem parar.</li>
+</ul>` },
+
+  { id: 'cena3d', cat: 'Cor e efeitos', t: 'Cena 3D (textos, formas, modelos)', b: `
+<ul>
+<li><b>Cena 3D</b> cria textos e formas 3D (metal, vidro, neon…), com luz e câmera.</li>
+<li>Importe modelos <b>.glb</b>/<b>.gltf</b>, ponha vídeos em "telas" dentro da cena, e adicione partículas e explosões.</li>
+<li><b>Efeitos de câmera:</b> desfoque de profundidade e brilho.</li>
+</ul>`, go: ['Criar Cena 3D', '3d'] },
+
+  { id: 'audio', cat: 'Áudio', t: 'Som, mixer e batidas', b: `
+<ul>
+<li>Em <b>Som</b>: volume, fade e <b>abaixar quando alguém fala</b> (bom pra música de fundo).</li>
+<li><b>Separar áudio</b> põe o som do vídeo numa trilha própria (dá pra juntar de volta).</li>
+<li>Clique no nome de uma trilha pra abrir o <b>mixer</b> com o volume de cada uma.</li>
+<li><b>Batidas</b> marca as batidas da música na timeline, pra cortar no ritmo com o Ímã.</li>
+</ul>` },
+
+  { id: 'voz', cat: 'Áudio', t: 'Efeitos de voz e equalizador', b: `
+<ul>
+<li>Em <b>Efeitos de voz</b>: presets prontos (robô, rádio, telefone, monstro, eco, caverna…) ou os controles de tom, eco, reverb e distorção.</li>
+<li><b>Equalizador:</b> grave, médio e agudo. "Voz mais clara" é um bom começo pra narração.</li>
+<li>O que você ouve no preview é o que sai no vídeo.</li>
+</ul>` },
+
+  { id: 'ruido', cat: 'Áudio', t: 'Reduzir ruído da voz (IA)', b: `
+<ul>
+<li>Em <b>Reduzir ruído (IA)</b>, escolha a força e clique em <b>Limpar a voz</b>: tira chiado, vento e barulho de fundo.</li>
+<li>O Recorte cria uma cópia limpa e mantém o original; dá pra voltar quando quiser.</li>
+</ul>` },
+
+  { id: 'musica', cat: 'Áudio', t: 'Músicas e efeitos sonoros livres', b: `
+<ul>
+<li>O botão <b>Músicas e efeitos sonoros</b> tem 27 efeitos (whoosh, pop, impacto…) e músicas em 9 estilos.</li>
+<li>Nas músicas: escolha o estilo e a duração (ou "tamanho do vídeo"), ouça e peça <b>Outra versão</b> até gostar.</li>
+<li>Tudo é criado pelo próprio Recorte, sem direitos autorais: pode usar até em vídeo monetizado.</li>
+</ul>`, go: ['Abrir a biblioteca', 'snd'] },
+
+  { id: 'exportar', cat: 'Exportar e desempenho', t: 'Exportar e presets', b: `
+<ul>
+<li>Clique em <b>Exportar</b> e escolha onde o vídeo vai: YouTube, Shorts, Reels/TikTok, Instagram, WhatsApp, Discord… O Recorte acerta formato, resolução e qualidade.</li>
+<li>Se o formato do projeto não bater com o preset, ele avisa e oferece mudar ou reenquadrar.</li>
+<li>No WhatsApp e no Discord, ele calcula a qualidade pra caber no limite de tamanho.</li>
+<li><b>Personalizado</b> deixa você escolher tudo à mão.</li>
+</ul>`, go: ['Exportar agora', 'exp'] },
+
+  { id: 'proxy', cat: 'Exportar e desempenho', t: 'Prévia leve (vídeos 4K pesados)', b: `
+<ul>
+<li>Vídeos acima de Full HD ganham sozinhos uma cópia pequena só pra editar: o preview fica leve.</li>
+<li>A exportação usa sempre o arquivo original, em qualidade total.</li>
+<li>O botão <b>Prévia leve</b> (barra da timeline) liga e desliga, cria a cópia de todos os vídeos e mostra o espaço usado. O <b>⚡</b> no vídeo cria a cópia de um só.</li>
+</ul>`, go: ['Abrir Prévia leve', 'px'] },
+
+  { id: 'atalhos', cat: 'Exportar e desempenho', t: 'Atalhos do teclado', b: `
+<div class="keys">
+<kbd>Espaço</kbd><span>Play / pausa</span>
+<kbd>S</kbd><span>Dividir no cursor</span>
+<kbd>Del</kbd><span>Apagar</span>
+<kbd>Shift Del</kbd><span>Apagar e fechar o buraco</span>
+<kbd>D</kbd><span>Duplicar</span>
+<kbd>K</kbd><span>Keyframe em tudo</span>
+<kbd>M</kbd><span>Marcador</span>
+<kbd>← →</kbd><span>Quadro a quadro (com Shift: 1 segundo)</span>
+<kbd>Home</kbd><span>Voltar pro começo</span>
+<kbd>Ctrl Z</kbd><span>Desfazer</span>
+<kbd>Ctrl Y</kbd><span>Refazer (ou Ctrl Shift Z)</span>
+<kbd>Ctrl C / X / V</kbd><span>Copiar, recortar, colar</span>
+<kbd>Ctrl A</kbd><span>Selecionar tudo</span>
+<kbd>Esc</kbd><span>Tirar a seleção</span>
+<kbd>Ctrl S</kbd><span>Salvar agora</span>
+<kbd>F1</kbd><span>Abrir esta ajuda</span>
+</div>` },
+];
