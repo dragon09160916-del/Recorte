@@ -118,6 +118,7 @@ header select{background:var(--pn2);border:1px solid var(--ln);border-radius:9px
     <textarea class="ted" id="ted" aria-label="Editar texto na tela"></textarea>
     <div class="toast" id="toast"></div>
     <div id="updBar" role="status"></div>
+    <div id="recBar" role="alert"></div>
     <div id="scopes"><header><button data-sc="wave">Forma de onda</button><button data-sc="parade">Parade</button><button data-sc="vec">Vetorscópio</button><button data-sc="hist">Histograma</button><button class="x" data-sc="x" title="Fechar">✕</button></header><canvas id="scC" width="760" height="448"></canvas></div>
     <div class="live" id="live"><div><span id="liveN">Próxima legenda</span><b id="liveT"></b></div><button class="pri" id="liveMark">Marcar (Enter)</button><button id="liveStop">Parar</button></div>
   </div>
@@ -323,6 +324,10 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:5px;padding:1
 .grp summary .hq:hover{color:#fff;border-color:var(--ac)}
 .box.wide{width:min(860px,100%)}
 #updBar{position:fixed;right:16px;bottom:16px;z-index:60;display:none;gap:10px;align-items:center;flex-wrap:wrap;max-width:min(460px,calc(100% - 32px));background:var(--pn);border:1px solid var(--ac);border-radius:14px;padding:12px 14px;box-shadow:0 12px 40px #0008}
+#recBar{position:fixed;left:16px;bottom:16px;z-index:60;display:none;gap:10px;align-items:center;flex-wrap:wrap;max-width:min(480px,calc(100% - 32px));background:var(--pn);border:1px solid #ffb84d;border-radius:14px;padding:12px 14px;box-shadow:0 12px 40px #0008}#recBar.on{display:flex}#recBar p{margin:0;flex:1 1 220px;font-size:13px;color:var(--tx,#fff)}#recBar p small{display:block;color:var(--mu);margin-top:2px}
+.missb{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px;padding:8px 10px;border:1px solid #ff7a7a66;background:#ff7a7a14;border-radius:10px;font-size:13px}.missb span{flex:1 1 140px}
+.ptr{margin-top:12px}.ptr summary{cursor:pointer;font-weight:700;padding:4px 0}.ptr .note{color:var(--mu);font-size:13px;margin:6px 0 8px}
+.vtag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;background:var(--pn2);border:1px solid var(--ln);margin-left:4px}.vtag.man{border-color:var(--ac);color:var(--ac)}
 #updBar.on{display:flex}#updBar p{margin:0;flex:1 1 200px;font-size:13px;color:var(--tx,#fff)}#updBar p small{display:block;color:var(--mu);margin-top:2px}
 #updBar .bar{flex:1 1 100%;height:6px;border-radius:3px;background:var(--pn2);overflow:hidden}#updBar .bar i{display:block;height:100%;background:var(--ac);width:0}
 .about{display:grid;gap:14px;max-height:min(66vh,620px);overflow-y:auto;padding-right:4px}
@@ -617,10 +622,11 @@ function btns(){$('#undo').disabled=!undoS.length;$('#redo').disabled=!redoS.len
 
 const req=r=>new Promise((a,b)=>{r.onsuccess=()=>a(r.result);r.onerror=()=>b(r.error)});
 const store=(s,m='readonly')=>idb.transaction(s,m).objectStore(s);
-function openDB(){return new Promise((res,rej)=>{try{const r=indexedDB.open('recorte',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('projects',{keyPath:'id'});d.createObjectStore('blobs')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
+function openDB(){return new Promise((res,rej)=>{try{const r=indexedDB.open('recorte',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('projects'))d.createObjectStore('projects',{keyPath:'id'});for(const n of['blobs','versions'])if(!d.objectStoreNames.contains(n))d.createObjectStore(n)};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
 let asT=0;
+const VER={ch:false,t:Date.now(),last:'',every:180000};// versões (recuperação de projeto)
 const status=s=>$('#status').textContent=s;
-function dirty(){if(!idb)return;status('Salvando…');clearTimeout(asT);asT=setTimeout(saveNow,1200)}
+function dirty(){VER.ch=true;if(!idb)return;status('Salvando…');clearTimeout(asT);asT=setTimeout(saveNow,1200)}
 function thumbNow(){try{const c=document.createElement('canvas');c.width=192;c.height=Math.round(192*cv.height/cv.width);c.getContext('2d').drawImage(cv,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.6)}catch(e){return''}}
 const meta=()=>media.map(({id,type,name,dur,size,thumb,path,gen,proxy,vw,vh})=>({id,type,name,dur,size,thumb,path,gen,proxy,vw,vh}));
 const pdata=()=>({clips,aspect,cap:P.cap,tracks:P.tracks,marks:P.marks,media:meta()});
@@ -645,14 +651,18 @@ async function getBlob(m){if(m.file)return m.file;if(m.url){try{return await (aw
 function resetState(){pause();for(const k in els)dropEl(k);for(const m of media)if(m.url?.startsWith('blob:'))URL.revokeObjectURL(m.url);media=[];clips=[];sel=null;selTrack=null;t=0;undoS=[];redoS=[]}
 function applyData(d){P.cap=Object.assign(defCap(),d.cap||{});P.tracks=(d.tracks||defTracks()).map(x=>Object.assign(tk(x.k,x.n),x));P.marks=d.marks||[];clips=(d.clips||[]).map(c=>mk(c.kind,c));setAspect(d.aspect||'16:9')}
 async function loadProject(id){
-  const r=await req(store('projects').get(id));if(!r)return false;
+  const r=await req(store('projects').get(id));if(!r||r.trash)return false;
+  if(P&&P.id&&P.id!==id)await verSave('troca');
+  await loadData(r);return true;
+}
+async function loadData(r){
   resetState();
   for(const mm of r.data.media||[]){const m={...mm};delete m.pxOk;delete m._px;if(N&&m.path&&await N.exists(m.path)){await attachPath(m);if(m.proxy)m.pxOk=await N.exists(m.proxy);media.push(m);if(pxAuto&&pxBig(m))setTimeout(()=>pxQueue(m),500);continue}let b=null;try{b=await req(store('blobs').get(m.id))}catch(e){}if(b){m.saved=true;await attach(m,b)}else m.missing=true;media.push(m)}
-  P={id:r.id,name:r.name};applyData(r.data);
+  P={id:r.id,name:r.name};applyData(r.data);P._upd=r.updated||0;
   $('#pname').value=P.name;try{localStorage.setItem('recorte:last',P.id)}catch(e){}
-  renderBin();all();status('Salvo');return true;
+  verReset();renderBin();all();status('Salvo');return true;
 }
-function newProject(name){resetState();P={id:uid(),name:name||'Novo projeto',cap:defCap(),tracks:defTracks(),marks:[]};setAspect('16:9');$('#pname').value=P.name;renderBin();all();saveNow()}
+function newProject(name){if(P&&P.id)verSave('troca');resetState();verReset();P={id:uid(),name:name||'Novo projeto',cap:defCap(),tracks:defTracks(),marks:[]};setAspect('16:9');$('#pname').value=P.name;renderBin();all();saveNow()}
 $('#pname').onchange=e=>{P.name=e.target.value.trim()||'Sem nome';dirty()};
 
 /* ---------- importação ---------- */
@@ -685,9 +695,10 @@ function place(m,over){
   });
 }
 function renderBin(){
-  $('#bins').innerHTML=media.map(m=>`<div class="mi"><div class="th ${m.type==='audio'?'aud':''}" style="${m.thumb?`background-image:url(${m.thumb})`:''}">${m.type==='audio'?'♪':m.type==='model'?'3D':m.thumb?'':'vídeo'}</div><div><div class="nm">${esc(m.name)}</div>${m.missing?'<div class="du miss">Faltando · importe o arquivo de novo</div>':`<div class="du">${m.type==='image'?'Foto':m.type==='model'?'Modelo 3D':fmt(m.dur)}${m.type==='video'&&m.vw?` · ${m.vw}×${m.vh}`:''}${m._px!=null?` · <span class="px run" data-pxp="${m.id}">Prévia leve ${Math.round(m._px*100)}%</span>`:m.pxOk?' · <span class="px" title="O preview usa uma cópia leve; a exportação usa o original">Prévia leve ✓</span>':m._pxErr?` · <span class="miss" title="${esc(m._pxErr)}">Prévia leve falhou</span>`:''}</div>`}</div>${m.missing?'':`<div class="acts">${m.type==='model'?`<button data-a="m3d" data-id="${m.id}">+ Cena 3D</button>`:m.type==='audio'?`<button data-a="add" data-id="${m.id}">+ Trilha de áudio</button>`:`<button data-a="add" data-id="${m.id}">+ Principal</button><button data-a="ov" data-id="${m.id}">+ Sobrepor</button>${canPx(m)&&!m.pxOk?(m._px!=null?`<button data-a="pxc" data-id="${m.id}" title="Cancelar a prévia leve">✕</button>`:`<button data-a="px" data-id="${m.id}" title="Criar prévia leve (deixa o preview mais rápido)">⚡</button>`):''}`}</div>`}</div>`).join('');
+  const nMiss=media.filter(m=>m.missing).length;
+  $('#bins').innerHTML=(nMiss?`<div class="missb"><span>⚠️ ${nMiss} arquivo${nMiss>1?'s':''} sumi${nMiss>1?'ram':'u'} do lugar</span>${N&&N.findMedia?'<button id="findM">🔍 Procurar numa pasta</button>':'<button id="findM">Importar de novo</button>'}</div>`:'')+media.map(m=>`<div class="mi"><div class="th ${m.type==='audio'?'aud':''}" style="${m.thumb?`background-image:url(${m.thumb})`:''}">${m.type==='audio'?'♪':m.type==='model'?'3D':m.thumb?'':'vídeo'}</div><div><div class="nm">${esc(m.name)}</div>${m.missing?'<div class="du miss">Faltando · importe o arquivo de novo</div>':`<div class="du">${m.type==='image'?'Foto':m.type==='model'?'Modelo 3D':fmt(m.dur)}${m.type==='video'&&m.vw?` · ${m.vw}×${m.vh}`:''}${m._px!=null?` · <span class="px run" data-pxp="${m.id}">Prévia leve ${Math.round(m._px*100)}%</span>`:m.pxOk?' · <span class="px" title="O preview usa uma cópia leve; a exportação usa o original">Prévia leve ✓</span>':m._pxErr?` · <span class="miss" title="${esc(m._pxErr)}">Prévia leve falhou</span>`:''}</div>`}</div>${m.missing?'':`<div class="acts">${m.type==='model'?`<button data-a="m3d" data-id="${m.id}">+ Cena 3D</button>`:m.type==='audio'?`<button data-a="add" data-id="${m.id}">+ Trilha de áudio</button>`:`<button data-a="add" data-id="${m.id}">+ Principal</button><button data-a="ov" data-id="${m.id}">+ Sobrepor</button>${canPx(m)&&!m.pxOk?(m._px!=null?`<button data-a="pxc" data-id="${m.id}" title="Cancelar a prévia leve">✕</button>`:`<button data-a="px" data-id="${m.id}" title="Criar prévia leve (deixa o preview mais rápido)">⚡</button>`):''}`}</div>`}</div>`).join('');
 }
-$('#bins').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const m=media.find(x=>x.id===b.dataset.id);if(!m)return;if(b.dataset.a==='px'){pxQueue(m);return}if(b.dataset.a==='pxc'){pxCancel(m);return}place(m,b.dataset.a==='ov')});
+$('#bins').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='findM'){findMissing();return}const m=media.find(x=>x.id===b.dataset.id);if(!m)return;if(b.dataset.a==='px'){pxQueue(m);return}if(b.dataset.a==='pxc'){pxCancel(m);return}place(m,b.dataset.a==='ov')});
 $('#file').addEventListener('cancel',()=>{modelTarget=null});
 $('#impBtn').onclick=()=>{initAudio();$('#file').click()};
 $('#file').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
@@ -892,7 +903,7 @@ function gxProc(c,e,sw,sh,dw){
     return GX.cv;
   }catch(err){console.warn('placa de vídeo',err);GXno=true;GX=null;return null}
 }
-try{if(localStorage['recorte:debug']==='1')window.__rc={get MT(){return MT},get P(){return P},get sel(){return sel},get clips(){return clips},get luts(){return luts},get cv(){return cv},draw:()=>draw(),all:()=>all(),gpu:v=>{GXno=!v;if(!v)GX=null;gxForce=!!v}}}catch(e){}
+try{if(localStorage['recorte:debug']==='1')window.__rc={get MT(){return MT},get P(){return P},get sel(){return sel},get clips(){return clips},get luts(){return luts},get cv(){return cv},draw:()=>draw(),all:()=>all(),gpu:v=>{GXno=!v;if(!v)GX=null;gxForce=!!v},get media(){return media},get VER(){return VER},verSave:(w,f)=>verSave(w,f),VS:()=>VS,saveNow:()=>saveNow(),findMissing:()=>findMissing()}}catch(e){}
 const blurF=(c,xb)=>{const b=((c.blur||0)+(xb||0))*PXK();return b?`blur(${b}px)`:'none'};
 function warpInit(){
   const c=document.createElement('canvas'),gl=c.getContext('webgl',{premultipliedAlpha:true,preserveDrawingBuffer:true,antialias:true});if(!gl)return null;
@@ -1837,7 +1848,7 @@ function closeBox(){ovl.classList.remove('on');box.classList.remove('wide')}
 /* ---------- ajuda ---------- */
 let helpCur='inicio';
 const norm=x=>String(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const HELPGO={rf:()=>rfModal(),cap:()=>capModal(),'3d':()=>$('#b3dBtn').click(),snd:()=>sndModal(),exp:()=>$('#expBtn').click(),px:()=>pxModal()};
+const HELPGO={rf:()=>rfModal(),cap:()=>capModal(),'3d':()=>$('#b3dBtn').click(),snd:()=>sndModal(),exp:()=>$('#expBtn').click(),px:()=>pxModal(),ver:()=>verModal()};
 function helpModal(id){
   const A=window.AJUDA||[];if(!A.length)return;if(id&&A.some(x=>x.id===id))helpCur=id;
   try{localStorage['recorte:helpSeen']='1'}catch(e){}
@@ -2300,12 +2311,17 @@ const b2d=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f
 function d2b(s){const[h,b]=s.split(',');const mt=(h.match(/:(.*?);/)||[])[1]||'application/octet-stream';const bin=atob(b),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:mt})}
 async function projModal(){
   pause();await saveNow();
-  let list=[];if(idb){try{list=await req(store('projects').getAll())}catch(e){}}
-  list.sort((a,b)=>b.updated-a.updated);
+  let all0=[];if(idb){try{all0=await req(store('projects').getAll())}catch(e){}}
+  all0.sort((a,b)=>b.updated-a.updated);const list=all0.filter(p=>!p.trash),trash=all0.filter(p=>p.trash).sort((a,b)=>b.trash-a.trash);
+  let disk=[];try{const known=new Set(all0.map(p=>p.id));disk=(await VS.projects()).filter(x=>!known.has(x.pid)).sort((a,b)=>b.ts-a.ts)}catch(e){}
+  const left=p=>Math.max(1,30-Math.floor((Date.now()-p.trash)/864e5));
   const dt=ms=>new Date(ms).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
   box.innerHTML=`<h2>Projetos</h2>${idb?(N?'<p>Tudo é salvo sozinho neste computador. As mídias ficam onde estão no disco, então não mova nem apague os arquivos originais.</p>':'<p>Tudo é salvo sozinho neste navegador, junto com as mídias.</p>'):'<p>Este navegador não permite salvamento automático aqui. Use o arquivo .recorte.</p>'}
   <div class="btns"><button class="pri" id="pNew">+ Novo projeto</button><button id="pOpen">Abrir arquivo .recorte</button></div>
-  <div class="plist">${list.map(p=>`<div class="pc ${p.id===P.id?'cur':''}">${p.thumb?`<img src="${p.thumb}" alt="">`:'<i class="ph0"></i>'}<div><b>${esc(p.name)}</b><small>${p.id===P.id?'Aberto agora · ':''}${dt(p.updated)}</small></div><div class="a">${p.id===P.id?'':`<button data-open="${esc(p.id)}">Abrir</button>`}<button data-delp="${esc(p.id)}" aria-label="Excluir">Excluir</button></div></div>`).join('')}</div>
+  <div class="plist">${list.map(p=>`<div class="pc ${p.id===P.id?'cur':''}">${p.thumb?`<img src="${p.thumb}" alt="">`:'<i class="ph0"></i>'}<div><b>${esc(p.name)}</b><small>${p.id===P.id?'Aberto agora · ':''}${dt(p.updated)}</small></div><div class="a">${p.id===P.id?'':`<button data-open="${esc(p.id)}">Abrir</button>`}<button data-delp="${esc(p.id)}" aria-label="Mandar pra lixeira">Excluir</button></div></div>`).join('')}</div>
+  <div class="btns" style="margin-top:10px"><button id="pVer">🕘 Versões anteriores deste projeto</button></div>
+  ${trash.length?`<details class="grp ptr"><summary>🗑️ Lixeira (${trash.length})</summary><p class="note">Projetos excluídos ficam aqui por 30 dias, depois somem de vez.</p><div class="plist">${trash.map(p=>`<div class="pc">${p.thumb?`<img src="${p.thumb}" alt="">`:'<i class="ph0"></i>'}<div><b>${esc(p.name)}</b><small>Some em ${left(p)} dia${left(p)>1?'s':''}</small></div><div class="a"><button data-untr="${esc(p.id)}">Restaurar</button><button data-kill="${esc(p.id)}">Apagar de vez</button></div></div>`).join('')}</div></details>`:''}
+  ${disk.length?`<details class="grp ptr" open><summary>🛟 Encontrados nas cópias de segurança (${disk.length})</summary><p class="note">Esses projetos não estão mais na lista, mas o Recorte guardou cópias deles no disco.</p><div class="plist">${disk.map(p=>`<div class="pc">${p.thumb?`<img src="${p.thumb}" alt="">`:'<i class="ph0"></i>'}<div><b>${esc(p.name||'Sem nome')}</b><small>Última cópia ${dt(p.ts)} · ${p.count} versõ${p.count>1?'es':'ão'}</small></div><div class="a"><button data-rescue="${esc(p.pid)}" data-ts="${p.ts}">Recuperar</button></div></div>`).join('')}</div></details>`:''}
   <div class="grp" style="padding-bottom:0"><h3>Arquivo do projeto atual</h3><label class="ck"><input type="checkbox" id="pInc" checked> Incluir mídias, fontes e LUTs dentro do arquivo (fica maior, mas abre em qualquer lugar)</label><div style="height:8px"></div><button id="pDl" style="width:100%">Baixar ${esc(P.name)}.recorte</button></div>
   <p id="pMsg"></p><div class="btns"><button id="xC">Fechar</button></div>`;
   ovl.classList.add('on');
@@ -2317,11 +2333,17 @@ async function projModal(){
     await saveFile((P.name||'projeto')+'.recorte',new Blob([JSON.stringify(o)],{type:'application/json'}))};
   box.querySelectorAll('[data-open]').forEach(b=>b.onclick=async()=>{await loadProject(b.dataset.open);closeBox()});
   box.querySelectorAll('[data-delp]').forEach(b=>b.onclick=async()=>{
-    if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Confirmar?';return}
-    const id=b.dataset.delp;try{const r=await req(store('projects').get(id));for(const m of r?.data?.media||[]){await req(store('blobs','readwrite').delete(m.id));await req(store('blobs','readwrite').delete('pk:'+m.id));await req(store('blobs','readwrite').delete('seg:'+m.id))}await req(store('projects','readwrite').delete(id))}catch(e){}
-    if(id===P.id){const rest=(await req(store('projects').getAll())).sort((a,b)=>b.updated-a.updated);if(rest[0])await loadProject(rest[0].id);else newProject()}
-    projModal();
+    const id=b.dataset.delp;try{const r=await req(store('projects').get(id));if(r){r.trash=Date.now();await req(store('projects','readwrite').put(r))}}catch(e){}
+    if(id===P.id){P.id=null;const rest=(await req(store('projects').getAll())).filter(p=>!p.trash).sort((a,b)=>b.updated-a.updated);if(!(rest[0]&&await loadProject(rest[0].id)))newProject()}
+    toast('Foi pra lixeira. Dá pra restaurar por 30 dias.',3000);projModal();
   });
+  box.querySelectorAll('[data-untr]').forEach(b=>b.onclick=async()=>{try{const r=await req(store('projects').get(b.dataset.untr));if(r){delete r.trash;await req(store('projects','readwrite').put(r))}}catch(e){}toast('Projeto restaurado');projModal()});
+  box.querySelectorAll('[data-kill]').forEach(b=>b.onclick=async()=>{
+    if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Certeza? Não volta';return}
+    await killProject(b.dataset.kill);projModal()});
+  box.querySelectorAll('[data-rescue]').forEach(b=>b.onclick=async()=>{b.disabled=true;const o=await VS.get(b.dataset.rescue,+b.dataset.ts);if(!o){toast('Essa cópia não abriu.');b.disabled=false;return}
+    if(P&&P.id)await verSave('troca');await loadData({id:b.dataset.rescue,name:o.name||'Projeto recuperado',data:o.data});await saveNow();closeBox();toast('Projeto recuperado! 🛟',3000)});
+  $('#pVer').onclick=()=>verModal();
 }
 $('#projBtn').onclick=projModal;
 $('#projFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)openRecorte(await f.text())};
@@ -2333,12 +2355,89 @@ async function openRecorte(txt){
     resetState();const map={};
     for(const mm of o.data.media||[]){const m={...mm,id:uid(),saved:false};map[mm.id]=m.id;if(o.blobs?.[mm.id])await attach(m,d2b(o.blobs[mm.id]));else if(N&&m.path&&await N.exists(m.path))await attachPath(m);else m.missing=true;media.push(m)}
     o.data.clips=(o.data.clips||[]).map(c=>({...c,mid:c.mid?map[c.mid]||c.mid:c.mid,lut:c.lut?lmap[c.lut]||c.lut:''}));
-    P={id:uid(),name:o.name||'Projeto importado'};applyData(o.data);$('#pname').value=P.name;
+    if(P&&P.id)await verSave('troca');P={id:uid(),name:o.name||'Projeto importado'};applyData(o.data);verReset();$('#pname').value=P.name;
     renderBin();all();saveNow();closeBox();
     return true;
   }catch(err){if($('#pMsg'))$('#pMsg').textContent='Esse arquivo não parece um projeto do Recorte.';else toast('Esse arquivo não parece um projeto do Recorte.');return false}
 }
 async function openRecortePath(fp){try{const r=await fetch(N.mediaUrl(fp));if(!r.ok)throw 0;pause();await openRecorte(await r.text())}catch(e){toast('Não consegui abrir '+fp)}}
+
+/* ---------- recuperação de projeto ----------
+   Versões: cópias do projeto a cada 3 min de edição (no app ficam no disco, fora do banco; no navegador, no IndexedDB).
+   Travou/caiu: na próxima abertura aparece um aviso com o horário do último salvamento e o atalho pras versões.
+   Fechar a janela espera o salvamento terminar. Projetos excluídos vão pra lixeira (30 dias). */
+function verReset(){VER.ch=false;VER.t=Date.now();VER.last=''}
+function verThinW(list,now=Date.now()){const H=36e5,D=24*H,keep=new Set(),seen=new Set();let a=0,m=0;
+  for(const v of list){if(v.why==='manual'){if(++m<=50)keep.add(v);continue}const age=now-v.ts;let b;if(age<2*H)b='r'+v.ts;else if(age<2*D)b='h'+Math.floor(v.ts/H);else if(age<30*D)b='d'+Math.floor(v.ts/D);else continue;if(seen.has(b))continue;seen.add(b);if(++a<=80)keep.add(v)}
+  return list.filter(v=>!keep.has(v))}
+const vKeys=async pid=>(await req(store('versions').getAllKeys())).filter(k=>!pid||k.startsWith(pid+':'));
+const VS={
+  async put(pid,o){const j=JSON.stringify(o);if(N&&N.verPut)return N.verPut(pid,o.ts,o.why,j);if(!idb)return false;
+    await req(store('versions','readwrite').put(j,pid+':'+o.ts+':'+o.why));
+    const mine=(await vKeys(pid)).map(k=>{const[,ts,why]=k.split(':');return{k,ts:+ts,why}}).sort((a,b)=>b.ts-a.ts);
+    for(const v of verThinW(mine))await req(store('versions','readwrite').delete(v.k));return true},
+  async list(pid){if(N&&N.verList)return N.verList(pid);if(!idb)return[];const out=[];
+    for(const k of await vKeys(pid)){try{const o=JSON.parse(await req(store('versions').get(k)));out.push({ts:o.ts,why:o.why,name:o.name,n:o.n,dur:o.dur,thumb:o.thumb})}catch(e){}}return out.sort((a,b)=>b.ts-a.ts)},
+  async get(pid,ts){if(N&&N.verGet)return N.verGet(pid,ts);if(!idb)return null;const k=(await vKeys(pid)).find(k=>k.startsWith(pid+':'+ts+':'));try{return k?JSON.parse(await req(store('versions').get(k))):null}catch(e){return null}},
+  async del(pid){if(N&&N.verDel)return N.verDel(pid);if(!idb)return;for(const k of await vKeys(pid))await req(store('versions','readwrite').delete(k))},
+  async projects(){if(N&&N.verProjects)return N.verProjects();if(!idb)return[];const by={};for(const k of await vKeys()){const[pid,ts]=k.split(':');(by[pid]=by[pid]||[]).push(+ts)}
+    const out=[];for(const pid in by){const ts=Math.max(...by[pid]),o=await VS.get(pid,ts);if(o)out.push({pid,ts,count:by[pid].length,name:o.name,thumb:o.thumb})}return out}
+};
+function smallThumb(){try{const c=document.createElement('canvas');c.width=128;c.height=Math.round(128*cv.height/cv.width);c.getContext('2d').drawImage(cv,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.55)}catch(e){return''}}
+async function verSave(why,force){
+  if(!P||!P.id)return false;
+  if(!force&&why!=='manual'&&!VER.ch)return false;
+  const data=pdata(),j=JSON.stringify(data);
+  if(!force&&j===VER.last){VER.ch=false;return false}
+  try{const ok=await VS.put(P.id,{ts:Date.now(),why,name:P.name,n:clips.length,dur:total(),thumb:smallThumb(),data});if(ok===false)return false;VER.last=j;VER.ch=false;VER.t=Date.now();return true}catch(e){return false}
+}
+const VWHY={auto:'automática',manual:'📌 guardada por você',troca:'ao trocar de projeto',restaurar:'antes de restaurar',fechar:'ao fechar'};
+function ago(ts){const s=(Date.now()-ts)/1e3;return s<60?'agora há pouco':s<3600?`há ${Math.round(s/60)} min`:s<86400?`há ${Math.round(s/3600)} h`:`há ${Math.round(s/86400)} dia${s>=172800?'s':''}`}
+async function verModal(){
+  pause();await saveNow();
+  const dt=ms=>new Date(ms).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+  box.innerHTML=`<h2>Versões de “${esc(P.name)}”</h2><p>Enquanto você edita, o Recorte guarda uma cópia do projeto a cada 3 minutos. As antigas vão ficando espaçadas: todas das últimas 2 horas, uma por hora nos últimos 2 dias e uma por dia até 30 dias.${N?' Elas ficam numa pasta separada no computador, então sobrevivem mesmo se a lista de projetos der problema.':''}</p>
+  <div class="btns"><button class="pri" id="vSave">📌 Guardar esta versão agora</button></div><div class="plist" id="vList"><p>Carregando…</p></div><p id="vMsg"></p><div class="btns"><button id="vBack">← Projetos</button><button id="xC">Fechar</button></div>`;
+  ovl.classList.add('on');$('#xC').onclick=closeBox;$('#vBack').onclick=projModal;
+  $('#vSave').onclick=async()=>{if(await verSave('manual',true)){toast('Versão guardada 📌');verModal()}else toast('Não deu pra guardar a versão.')};
+  const l=await VS.list(P.id);
+  $('#vList').innerHTML=l.length?l.map(v=>`<div class="pc">${v.thumb?`<img src="${v.thumb}" alt="">`:'<i class="ph0"></i>'}<div><b>${dt(v.ts)}</b><small>${ago(v.ts)} · ${v.n||0} ite${(v.n||0)===1?'m':'ns'} · ${fmt(v.dur||0)}<span class="vtag ${v.why==='manual'?'man':''}">${esc(VWHY[v.why]||v.why)}</span></small></div><div class="a"><button data-vres="${v.ts}">Restaurar</button><button data-vcp="${v.ts}" title="Abre como um projeto novo e não mexe no atual">Abrir cópia</button></div></div>`).join(''):'<p class="note">Ainda não tem versão guardada. A primeira aparece depois de uns minutos editando, ou clique em “Guardar esta versão agora”.</p>';
+  box.querySelectorAll('[data-vres]').forEach(b=>b.onclick=async()=>{
+    if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Confirmar?';return}
+    const ts=+b.dataset.vres,o=await VS.get(P.id,ts);if(!o){$('#vMsg').textContent='Essa versão não abriu.';return}
+    await verSave('restaurar',true);await loadData({id:P.id,name:P.name,data:o.data});await saveNow();closeBox();
+    toast(`Voltou pra versão de ${dt(ts)}. O jeito de antes ficou guardado nas versões.`,4500)});
+  box.querySelectorAll('[data-vcp]').forEach(b=>b.onclick=async()=>{const ts=+b.dataset.vcp,o=await VS.get(P.id,ts);if(!o)return;
+    await verSave('troca');await loadData({id:uid(),name:`${P.name} (cópia de ${dt(ts)})`,data:o.data});await saveNow();closeBox();toast('Abriu como projeto novo. O original continua na lista.',3500)});
+}
+function recBar(){
+  const b=$('#recBar'),h=P._upd?new Date(P._upd).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'';
+  b.innerHTML=`<p>O Recorte fechou de repente da última vez.<small>Seu projeto voltou do último salvamento automático${h?` (${h})`:''}. Se faltar alguma coisa, veja as versões anteriores.</small></p><button class="pri" data-rec="ver">Ver versões</button><button data-rec="ok">Tudo certo</button>`;
+  b.classList.add('on');
+}
+$('#recBar').addEventListener('click',e=>{const b=e.target.closest('[data-rec]');if(!b)return;$('#recBar').classList.remove('on');if(b.dataset.rec==='ver')verModal()});
+async function killProject(id){
+  try{const all=await req(store('projects').getAll()),r=all.find(p=>p.id===id),inUse=new Set();
+    for(const p of all)if(p.id!==id)for(const m of p.data?.media||[])inUse.add(m.id);
+    for(const m of r?.data?.media||[]){if(inUse.has(m.id))continue;await req(store('blobs','readwrite').delete(m.id));await req(store('blobs','readwrite').delete('pk:'+m.id));await req(store('blobs','readwrite').delete('seg:'+m.id))}
+    await req(store('projects','readwrite').delete(id))}catch(e){}
+  try{await VS.del(id)}catch(e){}
+}
+async function purgeTrash(){try{for(const p of await req(store('projects').getAll()))if(p.trash&&Date.now()-p.trash>30*864e5&&p.id!==P?.id)await killProject(p.id)}catch(e){}}
+async function findMissing(){
+  const miss=media.filter(m=>m.missing);if(!miss.length)return;
+  if(!(N&&N.findMedia)){$('#file').click();return}
+  const dir=await N.pickDir();if(!dir)return;toast('Procurando os arquivos…',30000);
+  const base=m=>(m.path||m.name||'').split(/[\\/]/).pop();
+  let hit={};try{hit=await N.findMedia(dir,miss.map(m=>({id:m.id,name:base(m),size:m.size||0})))}catch(e){}
+  let n=0;for(const m of miss){const fp=hit[m.id];if(!fp)continue;m.path=fp;delete m.proxy;m.pxOk=false;await attachPath(m);for(const c of clips)if(c.mid===m.id)dropEl(c.id);n++}
+  renderBin();all();if(n)dirty();
+  toast(n===miss.length?`Achei todos (${n})! ✅`:n?`Achei ${n} de ${miss.length}. Tenta outra pasta pros que faltam.`:'Não achei nessa pasta. Tenta uma pasta acima (ex.: Documentos ou o disco todo).',4500);
+}
+// fechar com segurança: termina o salvamento antes da janela sumir
+async function flushAll(){clearTimeout(asT);await saveNow();if(VER.ch)await verSave('fechar');try{localStorage.removeItem('recorte:run')}catch(e){}}
+if(N&&N.onFlush)N.onFlush(flushAll);
+addEventListener('beforeunload',()=>{try{localStorage.removeItem('recorte:run')}catch(e){}if(asT){clearTimeout(asT);saveNow()}});
 
 /* ---------- abas no celular ---------- */
 function showTab(n){for(const b of document.querySelectorAll('#tabs button'))b.classList.toggle('on',b.dataset.t===n);$('#bin').classList.toggle('off',n!=='bin');$('#props').classList.toggle('off',n!=='props')}
@@ -2557,10 +2656,15 @@ async function demo(){
   try{idb=await openDB()}catch(e){idb=null}
   await loadFonts();renderFonts();await loadLuts();renderLuts();
   let ok=false;
+  let crashed=false;try{crashed=localStorage['recorte:run']==='1'}catch(e){}
   if(idb){try{const last=localStorage.getItem('recorte:last');if(last)ok=await loadProject(last)}catch(e){}
-    if(!ok){try{const l=(await req(store('projects').getAll())).sort((a,b)=>b.updated-a.updated);if(l[0])ok=await loadProject(l[0].id)}catch(e){}}}
+    if(!ok){try{const l=(await req(store('projects').getAll())).filter(p=>!p.trash).sort((a,b)=>b.updated-a.updated);if(l[0])ok=await loadProject(l[0].id)}catch(e){}}
+    purgeTrash()}
   if(!ok){await demo();renderBin();all();if(idb)saveNow();else status('Sem salvamento automático')}
   requestAnimationFrame(loop);
+  try{localStorage['recorte:run']='1'}catch(e){}
+  if(crashed&&ok)recBar();
+  setInterval(()=>{if(VER.ch&&Date.now()-VER.t>=VER.every)verSave('auto')},30000);
   if(N&&N.updCheck&&updAuto())setTimeout(()=>updCheck(false),8000);
   try{if(!localStorage['recorte:helpSeen'])setTimeout(()=>toast('Primeira vez aqui? O botão Ajuda (ou F1) explica cada função.',6000),1500)}catch(e){}
   if(N&&N.takeOpenFile){N.onOpenFile(openRecortePath);const fp=await N.takeOpenFile();if(fp)openRecortePath(fp)}

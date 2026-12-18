@@ -29,6 +29,16 @@ contextBridge.exposeInMainWorld('native', {
   updDownload: () => ipcRenderer.invoke('upd-download'),
   updInstall: () => ipcRenderer.invoke('upd-install'),
   onUpd: cb => ipcRenderer.on('upd', (_e, ev, d) => cb(ev, d)),
+  // recuperação de projeto
+  verPut: (pid, ts, why, json) => ipcRenderer.invoke('ver-put', pid, ts, why, json),
+  verList: pid => ipcRenderer.invoke('ver-list', pid),
+  verGet: (pid, ts) => ipcRenderer.invoke('ver-get', pid, ts),
+  verDel: pid => ipcRenderer.invoke('ver-del', pid),
+  verProjects: () => ipcRenderer.invoke('ver-projects'),
+  pickDir: () => ipcRenderer.invoke('pick-dir'),
+  findMedia: (dir, wants) => ipcRenderer.invoke('find-media', dir, wants),
+  // antes de fechar: a interface salva e avisa que terminou
+  onFlush: cb => ipcRenderer.on('flush', async () => { try { await cb(); } catch {} ipcRenderer.send('flushed'); }),
   takeOpenFile: () => ipcRenderer.invoke('take-open-file'),
   onOpenFile: cb => ipcRenderer.on('open-file', (_e, p) => cb(p))
 });

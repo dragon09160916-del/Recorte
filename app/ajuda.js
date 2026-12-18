@@ -25,9 +25,20 @@ window.AJUDA = [
 <li>O Recorte salva sozinho enquanto você edita. <kbd>Ctrl</kbd>+<kbd>S</kbd> força um salvamento na hora.</li>
 <li>Em <b>Projetos</b>: criar um novo, abrir outro, ou baixar o projeto como arquivo <b>.recorte</b> (pra backup ou pra levar pra outro PC). Marque <b>Incluir mídias</b> pra levar os vídeos junto, dentro do arquivo.</li>
 <li>No Recorte instalado, dois cliques num arquivo <b>.recorte</b> abre o projeto.</li>
+<li><b>Excluir</b> manda o projeto pra <b>Lixeira</b> (no fim da janela Projetos). Ele fica lá 30 dias, dá pra restaurar.</li>
 </ul>
 <p class="tip">As mídias ficam onde estão no disco: não mova nem apague os vídeos originais de um projeto em andamento.</p>` },
 
+  { id: 'recuperar', cat: 'Começando', t: 'Recuperar projeto (versões, travamento, mídia sumida)', go: ['Abrir versões anteriores', 'ver'], b: `
+<ul>
+<li><b>Versões anteriores:</b> enquanto você edita, o Recorte guarda uma cópia do projeto a cada 3 minutos. Em <b>Projetos → Versões anteriores</b> dá pra <b>Restaurar</b> (o jeito atual também fica guardado, então nada se perde) ou <b>Abrir cópia</b> (vira um projeto novo, sem mexer no atual). Use <b>📌 Guardar esta versão agora</b> antes de uma mudança grande.</li>
+<li>As versões vão ficando espaçadas: todas das últimas 2 horas, uma por hora nos últimos 2 dias e uma por dia até 30 dias. As que você guarda com 📌 não somem.</li>
+<li><b>Se o Recorte travar ou fechar sozinho:</b> ele recarrega e mostra um aviso com o horário do último salvamento. Perde no máximo os últimos segundos. Se ele ficar sem responder, aparece a opção <b>Esperar</b> ou <b>Recarregar o editor</b>.</li>
+<li>Fechar a janela sempre espera o salvamento terminar.</li>
+<li><b>Mídia sumiu</b> (você moveu ou renomeou a pasta): no painel Mídia aparece o aviso. Clique em <b>🔍 Procurar numa pasta</b> e escolha uma pasta acima de onde os arquivos estão. O Recorte procura pelo nome nas subpastas e religa tudo.</li>
+<li>Se um projeto sumir da lista, ele aparece em <b>Projetos → Encontrados nas cópias de segurança</b>, com o botão <b>Recuperar</b>.</li>
+</ul>
+<p class="tip">As cópias ficam numa pasta separada no computador, fora da lista de projetos. As mídias não são copiadas: só a edição.</p>` },
   { id: 'formato', cat: 'Começando', t: 'Formato do vídeo (16:9, 9:16…)', b: `
 <ul>
 <li>O seletor no topo (<b>16:9</b>) muda o formato: 9:16 pra Reels/TikTok/Shorts, 1:1 quadrado, 4:5 pro feed.</li>

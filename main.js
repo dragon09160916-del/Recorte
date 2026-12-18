@@ -84,6 +84,7 @@ function createWindow() {
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://')) { e.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); } });
   // F12 abre as ferramentas de desenvolvedor
   win.webContents.on('before-input-event', (e, input) => { if (input.type === 'keyDown' && input.key === 'F12') win.webContents.toggleDevTools(); });
+  guardWindow(win);
 }
 
 // Abrir projeto .recorte com dois cliques: uma janela só; se o Recorte já estiver aberto, o projeto vai pra ela
@@ -322,3 +323,106 @@ ipcMain.handle('export-cancel', async (_e, id) => {
   if (job.wav) fs.promises.unlink(job.wav).catch(() => {});
   fs.promises.unlink(job.out).catch(() => {});
 });
+
+/* ---------- recuperação de projeto ---------- */
+// Versões: uma cópia do projeto a cada poucos minutos, em <dados do app>/versoes/<id do projeto>/<hora>-<motivo>.json.
+// Ficam fora do banco do editor, então sobrevivem se ele corromper ou for apagado.
+const verRoot = () => path.join(app.getPath('userData'), 'versoes');
+const okId = s => typeof s === 'string' && /^[a-z0-9]{4,24}$/i.test(s);
+const verParse = f => { const m = /^(\d{13})-([a-z]{2,12})\.json$/.exec(f); return m ? { ts: +m[1], why: m[2], f } : null; };
+async function verFiles(pid) {
+  let l = []; try { l = await fs.promises.readdir(path.join(verRoot(), pid)); } catch { return []; }
+  return l.map(verParse).filter(Boolean).sort((a, b) => b.ts - a.ts);
+}
+// guarda tudo das últimas 2 h, uma por hora nos últimos 2 dias, uma por dia até 30 dias; as guardadas à mão ficam (até 50)
+function verThin(list, now = Date.now()) {
+  const H = 36e5, D = 24 * H, keep = new Set(), seen = new Set(); let auto = 0, man = 0;
+  for (const v of list) {
+    if (v.why === 'manual') { if (++man <= 50) keep.add(v); continue; }
+    const age = now - v.ts; let b;
+    if (age < 2 * H) b = 'r' + v.ts; else if (age < 2 * D) b = 'h' + Math.floor(v.ts / H); else if (age < 30 * D) b = 'd' + Math.floor(v.ts / D); else continue;
+    if (seen.has(b)) continue; seen.add(b); if (++auto <= 80) keep.add(v);
+  }
+  return list.filter(v => !keep.has(v));
+}
+ipcMain.handle('ver-put', async (_e, pid, ts, why, json) => {
+  if (!okId(pid) || !/^[a-z]{2,12}$/.test(why) || typeof json !== 'string') return false;
+  ts = Math.floor(+ts) || Date.now(); const dir = path.join(verRoot(), pid);
+  await fs.promises.mkdir(dir, { recursive: true });
+  const fp = path.join(dir, `${ts}-${why}.json`), tmp = fp + '.tmp';
+  await fs.promises.writeFile(tmp, json); await fs.promises.rename(tmp, fp);
+  for (const v of verThin(await verFiles(pid))) await fs.promises.rm(path.join(dir, v.f), { force: true });
+  return true;
+});
+async function verMeta(pid, v) {
+  try { const o = JSON.parse(await fs.promises.readFile(path.join(verRoot(), pid, v.f), 'utf8')); return { ts: v.ts, why: v.why, name: o.name, n: o.n, dur: o.dur, thumb: o.thumb }; } catch { return null; }
+}
+ipcMain.handle('ver-list', async (_e, pid) => {
+  if (!okId(pid)) return []; const out = [];
+  for (const v of await verFiles(pid)) { const m = await verMeta(pid, v); if (m) out.push(m); }
+  return out;
+});
+ipcMain.handle('ver-get', async (_e, pid, ts) => {
+  if (!okId(pid)) return null; const v = (await verFiles(pid)).find(x => x.ts === +ts); if (!v) return null;
+  try { return JSON.parse(await fs.promises.readFile(path.join(verRoot(), pid, v.f), 'utf8')); } catch { return null; }
+});
+ipcMain.handle('ver-del', async (_e, pid) => { if (okId(pid)) await fs.promises.rm(path.join(verRoot(), pid), { recursive: true, force: true }); return true; });
+// todos os projetos que têm cópia no disco (pra achar os que sumiram do editor)
+ipcMain.handle('ver-projects', async () => {
+  let ds = []; try { ds = await fs.promises.readdir(verRoot()); } catch { return []; }
+  const out = [];
+  for (const pid of ds) { if (!okId(pid)) continue; const l = await verFiles(pid); if (!l.length) continue; const m = await verMeta(pid, l[0]); if (m) out.push({ pid, count: l.length, ...m }); }
+  return out;
+});
+
+// Achar mídias que mudaram de lugar: procura pelo nome do arquivo dentro de uma pasta (e subpastas)
+ipcMain.handle('pick-dir', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Onde estão os arquivos?', properties: ['openDirectory'] });
+  return r.canceled ? null : r.filePaths[0] || null;
+});
+const SKIP_DIRS = new Set(['node_modules', '.git', '$recycle.bin', 'system volume information', 'windows', 'appdata', 'program files', 'program files (x86)']);
+ipcMain.handle('find-media', async (_e, dir, wants) => {
+  if (typeof dir !== 'string' || !Array.isArray(wants)) return {};
+  const byName = new Map();
+  for (const w of wants.slice(0, 500)) { const k = String(w.name || '').toLowerCase(); if (!k) continue; if (!byName.has(k)) byName.set(k, []); byName.get(k).push(w); }
+  const hits = {}, t0 = Date.now(); let seen = 0;
+  async function walk(d, depth) {
+    if (depth > 8 || seen > 300000 || Date.now() - t0 > 25000) return;
+    let ents; try { ents = await fs.promises.readdir(d, { withFileTypes: true }); } catch { return; }
+    for (const en of ents) {
+      seen++; const fp = path.join(d, en.name);
+      if (en.isDirectory()) { if (!SKIP_DIRS.has(en.name.toLowerCase()) && !en.name.startsWith('.')) await walk(fp, depth + 1); continue; }
+      const ws = en.isFile() && byName.get(en.name.toLowerCase()); if (!ws) continue;
+      let size = -1; try { size = (await fs.promises.stat(fp)).size; } catch {}
+      for (const w of ws) { const exact = !w.size || w.size === size; const cur = hits[w.id]; if (!cur || (exact && !cur.exact)) hits[w.id] = { path: fp, exact }; }
+    }
+  }
+  await walk(dir, 0);
+  const out = {}; for (const id in hits) out[id] = hits[id].path; return out;
+});
+
+// Antes de fechar, a janela salva o que falta; se ela travar ou cair, recarrega sozinha
+function guardWindow(w) {
+  let flushed = false, asking = false; const crashes = [];
+  w.on('close', e => {
+    if (flushed || w.webContents.isCrashed()) return;
+    e.preventDefault();
+    const done = () => { if (flushed) return; flushed = true; clearTimeout(to); ipcMain.removeListener('flushed', onF); if (!w.isDestroyed()) w.close(); };
+    const onF = ev => { if (ev.sender === w.webContents) done(); };
+    ipcMain.on('flushed', onF); const to = setTimeout(done, 3000);
+    try { w.webContents.send('flush'); } catch { done(); }
+  });
+  w.webContents.on('render-process-gone', (_e, d) => {
+    if (d.reason === 'clean-exit' || flushed || w.isDestroyed()) return;
+    const now = Date.now(); crashes.push(now); while (crashes.length && now - crashes[0] > 60000) crashes.shift();
+    if (crashes.length > 3) { dialog.showMessageBox(w, { type: 'error', title: 'Recorte', message: 'O editor caiu várias vezes seguidas.', detail: 'Seu projeto está salvo. Feche e abra o Recorte de novo; se continuar, abra uma versão anterior em Projetos → Versões.' }); return; }
+    setTimeout(() => { if (!w.isDestroyed()) w.reload(); }, 500);
+  });
+  w.on('unresponsive', async () => {
+    if (asking || w.isDestroyed()) return; asking = true;
+    const r = await dialog.showMessageBox(w, { type: 'warning', title: 'Recorte', buttons: ['Esperar', 'Recarregar o editor'], defaultId: 0, cancelId: 0, message: 'O Recorte parou de responder.', detail: 'Se for uma tarefa pesada (exportar, rastrear, legendar), espere mais um pouco. Recarregando, você volta pro último salvamento automático, com no máximo alguns segundos perdidos.' });
+    asking = false;
+    if (r.response === 1 && !w.isDestroyed()) { try { w.webContents.forcefullyCrashRenderer(); } catch { w.reload(); } }
+  });
+  w.on('responsive', () => { asking = false; });
+}

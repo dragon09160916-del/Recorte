@@ -90,6 +90,10 @@ Na hora de exportar, escolha onde o vídeo vai: **YouTube**, **YouTube 4K**, **S
 
 Selecione um vídeo, desenhe um retângulo em volta do que quer seguir e clique em **Rastrear**: o Recorte segue o alvo quadro a quadro (posição e, se quiser, tamanho). Depois é só usar **+ Texto grudado**, **+ Emoji grudado** ou **Grudar** um clipe que já está por cima: ele acompanha o caminho e continua editável.
 
+## Recuperação de projeto
+
+Além de salvar sozinho, o Recorte guarda **versões anteriores** do projeto a cada 3 minutos de edição, numa pasta separada (`%APPDATA%\Recorte\versoes`). Em **Projetos → Versões anteriores** dá pra restaurar ou abrir uma cópia. Se o editor travar ou cair, ele recarrega e avisa o horário do último salvamento. Projetos excluídos vão pra uma **lixeira** por 30 dias, e mídias que mudaram de pasta são achadas com **🔍 Procurar numa pasta**.
+
 ## Editor de curvas
 
 Em **Posição e keyframes**, o botão **Editor de curvas** mostra o gráfico de cada animação e deixa escolher como cada trecho acelera: Linear, Suave, Acelerar, Desacelerar, Bem suave, Passar e voltar, Quicar, Elástico, Segurar ou uma curva sua, arrastando as alças. Dá pra arrastar os pontos no gráfico pra mudar o valor e o momento.
