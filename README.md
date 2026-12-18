@@ -86,6 +86,8 @@ Chroma key, LUTs, filtros e ajustes de cor rodam na placa de vídeo, em resoluç
 
 Na hora de exportar, escolha onde o vídeo vai: **YouTube**, **YouTube 4K**, **Shorts**, **Reels/TikTok**, **Instagram feed**, **WhatsApp**, **Discord** ou **Personalizado**. O Recorte acerta formato, resolução e qualidade, avisa se o formato do projeto não bate (com botão pra mudar ou reenquadrar) e, no WhatsApp e no Discord, calcula a qualidade pra caber no limite de tamanho. A exportação usa a **placa de vídeo** quando tem (NVIDIA NVENC, Intel Quick Sync ou AMD AMF), que é bem mais rápida, e volta pro processador sozinha se a placa falhar.
 
+Formatos: **MP4 H.264** (padrão), **MP4 HEVC/H.265** (metade do tamanho), **MOV ProRes 422** (pra editar em outro programa) e dois com **fundo transparente**: **MOV ProRes 4444** (Premiere, DaVinci, After Effects) e **WebM VP9** (OBS, web e o próprio Recorte).
+
 ## Rastreamento de movimento
 
 Selecione um vídeo, desenhe um retângulo em volta do que quer seguir e clique em **Rastrear**: o Recorte segue o alvo quadro a quadro (posição e, se quiser, tamanho). Depois é só usar **+ Texto grudado**, **+ Emoji grudado** ou **Grudar** um clipe que já está por cima: ele acompanha o caminho e continua editável.

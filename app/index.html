@@ -623,7 +623,7 @@ function btns(){$('#undo').disabled=!undoS.length;$('#redo').disabled=!redoS.len
 const req=r=>new Promise((a,b)=>{r.onsuccess=()=>a(r.result);r.onerror=()=>b(r.error)});
 const store=(s,m='readonly')=>idb.transaction(s,m).objectStore(s);
 function openDB(){return new Promise((res,rej)=>{try{const r=indexedDB.open('recorte',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('projects'))d.createObjectStore('projects',{keyPath:'id'});for(const n of['blobs','versions'])if(!d.objectStoreNames.contains(n))d.createObjectStore(n)};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
-let asT=0;
+let asT=0,XALPHA=false;// XALPHA: exportando com fundo transparente
 const VER={ch:false,t:Date.now(),last:'',every:180000};// versões (recuperação de projeto)
 const status=s=>$('#status').textContent=s;
 function dirty(){VER.ch=true;if(!idb)return;status('Salvando…');clearTimeout(asT);asT=setTimeout(saveNow,1200)}
@@ -903,7 +903,7 @@ function gxProc(c,e,sw,sh,dw){
     return GX.cv;
   }catch(err){console.warn('placa de vídeo',err);GXno=true;GX=null;return null}
 }
-try{if(localStorage['recorte:debug']==='1')window.__rc={get MT(){return MT},get P(){return P},get sel(){return sel},get clips(){return clips},get luts(){return luts},get cv(){return cv},draw:()=>draw(),all:()=>all(),gpu:v=>{GXno=!v;if(!v)GX=null;gxForce=!!v},get media(){return media},get VER(){return VER},verSave:(w,f)=>verSave(w,f),VS:()=>VS,saveNow:()=>saveNow(),findMissing:()=>findMissing()}}catch(e){}
+try{if(localStorage['recorte:debug']==='1')window.__rc={get MT(){return MT},get P(){return P},get sel(){return sel},get clips(){return clips},get luts(){return luts},get cv(){return cv},draw:()=>draw(),all:()=>all(),gpu:v=>{GXno=!v;if(!v)GX=null;gxForce=!!v},get media(){return media},get t(){return t},set t(v){t=v;all()},get VER(){return VER},verSave:(w,f)=>verSave(w,f),VS:()=>VS,saveNow:()=>saveNow(),findMissing:()=>findMissing()}}catch(e){}
 const blurF=(c,xb)=>{const b=((c.blur||0)+(xb||0))*PXK();return b?`blur(${b}px)`:'none'};
 function warpInit(){
   const c=document.createElement('canvas'),gl=c.getContext('webgl',{premultipliedAlpha:true,preserveDrawingBuffer:true,antialias:true});if(!gl)return null;
@@ -1047,7 +1047,7 @@ function drawClip(c,m,tail){
   if(m?.flash>0){ctx.save();ctx.globalAlpha=m.flash;ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.restore()}
 }
 function draw(){
-  ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.filter='none';ctx.globalCompositeOperation='source-over';ctx.fillStyle='#000';ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.filter='none';ctx.globalCompositeOperation='source-over';if(XALPHA)ctx.clearRect(0,0,cv.width,cv.height);else{ctx.fillStyle='#000';ctx.fillRect(0,0,cv.width,cv.height)}
   const it=[];
   for(const c of clips){if(c.kind==='audio'||trOf(c).hide)continue;const s=tState(c);if(!s)continue;it.push({c,tail:s.tail,m:s.tail?trMod(s.tr,s.p,false):s.p<1?trMod(c.tr,s.p,true):null})}
   it.sort((a,b)=>b.c.track-a.c.track||b.tail-a.tail);
@@ -2495,16 +2495,32 @@ function xTarget(pr,T){
   if(vb<900&&res>480){res=480;vb=Math.min(vb,pr.cap||4000)}
   return{vb:Math.max(150,Math.round(vb)),res,fits:vb>=150,est:((Math.max(150,vb)+pr.ab)*T/8000)};
 }
+// formatos de arquivo (no app instalado). alpha = fundo transparente: o desenho limpa em vez de pintar de preto
+const XFMT={
+  h264:{n:'MP4 · H.264',sub:'Abre em qualquer lugar. O padrão.',ext:'mp4',gpu:1},
+  hevc:{n:'MP4 · HEVC (H.265)',sub:'Mesma qualidade com mais ou menos metade do tamanho. Abre no celular, Windows 10/11, Mac e nas redes; uns programas antigos não abrem.',ext:'mp4',gpu:1,hevc:1},
+  prores:{n:'MOV · ProRes 422',sub:'Pra continuar editando em outro programa (Premiere, DaVinci, Final Cut). Quase sem perda, mas o arquivo fica bem grande.',ext:'mov'},
+  prores4444:{n:'MOV · ProRes 4444 · fundo transparente',sub:'Transparência pra usar por cima de outro vídeo em Premiere, DaVinci, After Effects e Final Cut. Arquivo grande.',ext:'mov',alpha:1},
+  vp9a:{n:'WebM · VP9 · fundo transparente',sub:'Transparência em arquivo leve: OBS, navegador, sites e o próprio Recorte.',ext:'webm',alpha:1}
+};
+let xFmt=(()=>{try{const f=localStorage['recorte:xfmt'];return XFMT[f]?f:'h264'}catch(e){return'h264'}})();
+const xFmtNow=()=>(XPRE[xSel]||{}).lim?'h264':xFmt;
+// quanto do quadro atual fica transparente (pra avisar antes de exportar)
+function alphaPeek(){const was=XALPHA;XALPHA=true;draw();let n=0,tot=0;try{const d=ctx.getImageData(0,0,cv.width,cv.height).data;for(let i=3;i<d.length;i+=64){tot++;if(d[i]<250)n++}}catch(e){}XALPHA=was;draw();return tot?n/tot:0}
 let xSel=(()=>{try{return localStorage['recorte:xpre']||'yt'}catch(e){return'yt'}})();
 // codificador: 'auto' (placa de vídeo se tiver), um id detectado (nvenc/qsv/amf) ou 'cpu'
 let ENC=null,xEnc=(()=>{try{return localStorage['recorte:xenc']||'auto'}catch(e){return'auto'}})();
 const encName=id=>id==='cpu'?'processador':((ENC||[]).find(x=>x.id===id)?.name||id);
-function encPick(pr){if(xEnc!=='auto')return(xEnc==='cpu'||(ENC||[]).some(x=>x.id===xEnc))?xEnc:'cpu';if(pr&&pr.lim)return'cpu';return ENC&&ENC[0]?ENC[0].id:'cpu'}
+function encPick(pr,fmt='h264'){const F=XFMT[fmt]||XFMT.h264;if(!F.gpu)return'cpu';const L=(ENC||[]).filter(x=>!F.hevc||x.hevc);
+  if(xEnc!=='auto')return(xEnc==='cpu'||L.some(x=>x.id===xEnc))?xEnc:'cpu';if(pr&&pr.lim)return'cpu';return L[0]?L[0].id:'cpu'}
 function encUI(){const el=$('#xe'),nt=$('#xeN');if(!el)return;
   if(ENC===null){el.innerHTML='<option>Procurando placa de vídeo…</option>';el.disabled=true;return}
-  el.disabled=false;el.innerHTML=`<option value="auto">Automático: ${ENC[0]?ENC[0].name:'processador'}</option>${ENC.map(x=>`<option value="${x.id}">Placa de vídeo: ${x.name}</option>`).join('')}<option value="cpu">Processador (x264)</option>`;
-  el.value=(xEnc==='auto'||xEnc==='cpu'||ENC.some(x=>x.id===xEnc))?xEnc:'auto';
-  const pr=XPRE[xSel];nt.textContent=!ENC.length?'Nenhuma placa de vídeo compatível encontrada: a exportação usa o processador.':pr&&pr.lim&&el.value==='auto'?'Pra caber no limite de tamanho, este preset usa o processador (mais preciso).':'A placa de vídeo exporta bem mais rápido. Se ela falhar, o Recorte refaz pelo processador sozinho.'}
+  const F=XFMT[xFmtNow()];
+  if(!F.gpu){el.innerHTML='<option>Processador</option>';el.disabled=true;nt.textContent=(F.alpha?'Formatos com transparência':'ProRes')+' só saem pelo processador. Fica mais lento, mas com a mesma qualidade.';return}
+  const L=ENC.filter(x=>!F.hevc||x.hevc);
+  el.disabled=false;el.innerHTML=`<option value="auto">Automático: ${L[0]?L[0].name:'processador'}</option>${ENC.map(x=>`<option value="${x.id}" ${F.hevc&&!x.hevc?'disabled':''}>Placa de vídeo: ${x.name}${F.hevc&&!x.hevc?' (sem HEVC)':''}</option>`).join('')}<option value="cpu">Processador (${F.hevc?'x265':'x264'})</option>`;
+  el.value=(xEnc==='auto'||xEnc==='cpu'||L.some(x=>x.id===xEnc))?xEnc:'auto';
+  const pr=XPRE[xSel];nt.textContent=F.hevc&&ENC.length&&!L.length?'Sua placa de vídeo não faz HEVC: este formato usa o processador (mais lento).':!ENC.length?'Nenhuma placa de vídeo compatível encontrada: a exportação usa o processador.':pr&&pr.lim&&el.value==='auto'?'Pra caber no limite de tamanho, este preset usa o processador (mais preciso).':'A placa de vídeo exporta bem mais rápido. Se ela falhar, o Recorte refaz pelo processador sozinho.'}
 function nativeExportModal(){
   const T=total(),pr=XPRE[xSel]||XPRE.yt,tg=pr.lim?xTarget(pr,T):null;
   const warn=[];
@@ -2515,25 +2531,33 @@ function nativeExportModal(){
   <div class="chips t" id="xpre">${Object.entries(XPRE).map(([k,v])=>`<button data-xpr="${k}" class="${k===xSel?'on':''}" style="flex-direction:column;gap:2px;min-height:48px"><b style="font-size:12px">${v.n}</b><span style="font-size:10px;color:var(--mu)">${v.sub}</span></button>`).join('')}</div>
   ${pr.info?`<p class="note" style="margin:0">${pr.info}${tg?` Vai ficar com ~${mbs(Math.min(tg.est,pr.lim)*1e6)} (${tg.res}p).`:''}</p>`:''}
   ${warn.join('')}
+  ${N&&N.encProbe?`<label style="display:grid;gap:4px">Formato do arquivo<select id="xfm" ${pr.lim?'disabled':''}>${Object.entries(XFMT).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('')}</select></label><p class="note" id="xfmN" style="margin:-4px 0 0"></p>`:''}
   ${N&&N.encProbe?`<label style="display:grid;gap:4px">Codificador<select id="xe"></select></label><p class="note" id="xeN" style="margin:-4px 0 0"></p>`:''}
   <details id="xadv" ${xSel==='custom'?'open':''}><summary style="cursor:pointer;color:var(--mu);font-size:13px">Ajustes manuais</summary><div style="display:grid;gap:10px;margin-top:10px">
   <label>Resolução<select id="xr">${Object.entries({...RES,480:'480p (leve)'}).sort((a,b)=>a[0]-b[0]).map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select></label>
   <label>Quadros por segundo<select id="xf"><option>24</option><option>30</option><option>60</option></select></label>
   <label>Qualidade<select id="xq" ${tg?'disabled':''}><option value="23">Normal (arquivo menor)</option><option value="20">Boa</option><option value="18">Alta</option><option value="14">Máxima (arquivo grande)</option></select></label>
   <label>Velocidade do codificador<select id="xp"><option value="veryfast">Rápido</option><option value="medium">Equilibrado</option><option value="slow">Lento (arquivo menor)</option></select></label></div></details>
-  <p class="note" style="margin:0">Renderiza quadro a quadro e grava em MP4 (H.264) com o FFmpeg, sem perder quadro.</p>
+  <p class="note" style="margin:0" id="xfoot">Renderiza quadro a quadro e grava com o FFmpeg, sem perder quadro.</p>
   <div class="btns"><button id="xC">Cancelar</button><button class="pri" id="xGo">Escolher onde salvar</button></div>`;
   ovl.classList.add('on');$('#xC').onclick=closeBox;
+  const fmtUI=()=>{const el=$('#xfm');if(!el)return;const f=xFmtNow(),F=XFMT[f];el.value=f;let h=pr.lim?`Esse preset usa MP4 H.264 pra caber em ${pr.lim} MB e abrir em qualquer celular.`:esc(F.sub);
+    if(F.alpha){const a=alphaPeek();h+=a>.02?`<br><span style="color:#3ddc97">✓ Nesse quadro, ${Math.round(a*100)}% da imagem fica transparente.</span>`:`<br><span style="color:#ffcf6e">⚠️ Nesse quadro não sobrou nada transparente: tem vídeo ou foto cobrindo a tela toda. Esconda a trilha do fundo (👁), ou use chroma key ou remover fundo.</span>`}
+    $('#xfmN').innerHTML=h;$('#xq').previousSibling.textContent=f.startsWith('prores')?'Qualidade (perfil ProRes)':'Qualidade';
+    const qo=$('#xq').options;if(f==='prores'){qo[0].text='Normal · ProRes LT';qo[1].text='Boa · ProRes 422';qo[2].text='Alta · ProRes 422 HQ';qo[3].text='Máxima · ProRes 422 HQ'}else if(f==='prores4444'){qo[0].text=qo[1].text=qo[2].text='ProRes 4444';qo[3].text='Máxima · ProRes 4444 XQ'}else{qo[0].text='Normal (arquivo menor)';qo[1].text='Boa';qo[2].text='Alta';qo[3].text='Máxima (arquivo grande)'}
+    $('#xfoot').textContent=`Renderiza quadro a quadro e grava em ${F.n.replace(' · fundo transparente','')} com o FFmpeg, sem perder quadro.${F.alpha?' Na tela o fundo continua preto, mas no arquivo ele sai transparente.':''}`};
+  if($('#xfm')){$('#xfm').onchange=e=>{xFmt=e.target.value;try{localStorage['recorte:xfmt']=xFmt}catch(er){}fmtUI();encUI()}}
   if($('#xe')){encUI();if(ENC===null)N.encProbe().then(l=>{ENC=l||[];encUI()}).catch(()=>{ENC=[];encUI()});$('#xe').onchange=e=>{xEnc=e.target.value;try{localStorage['recorte:xenc']=xEnc}catch(er){}encUI()}}
   const cu=JSON.parse((()=>{try{return localStorage['recorte:xcustom']||'{}'}catch(e){return'{}'}})());
   const v=xSel==='custom'?{res:cu.res||1080,fps:cu.fps||30,crf:cu.crf||18,p:cu.p||'medium'}:{res:tg?tg.res:pr.res,fps:pr.fps,crf:pr.crf||18,p:pr.p};
   $('#xr').value=v.res;$('#xf').value=v.fps;$('#xq').value=v.crf;$('#xp').value=v.p;
+  fmtUI();
   for(const id of['xr','xf','xq','xp'])$('#'+id).onchange=()=>{const o={res:+$('#xr').value,fps:+$('#xf').value,crf:+$('#xq').value,p:$('#xp').value};try{localStorage['recorte:xcustom']=JSON.stringify(o);localStorage['recorte:xpre']='custom'}catch(e){}xSel='custom';box.querySelectorAll('[data-xpr]').forEach(b=>b.classList.toggle('on',b.dataset.xpr==='custom'))};
   box.querySelectorAll('[data-xpr]').forEach(b=>b.onclick=()=>{xSel=b.dataset.xpr;try{localStorage['recorte:xpre']=xSel}catch(e){}nativeExportModal()});
   box.querySelectorAll('[data-xasp]').forEach(b=>b.onclick=()=>{const s0=snap();setAspect(b.dataset.xasp);push(s0);all();nativeExportModal()});
   box.querySelectorAll('[data-xrf]').forEach(b=>b.onclick=()=>{closeBox();rfModal()});
   $('#xGo').onclick=()=>{
-    const P0=XPRE[xSel]||XPRE.custom,ex={label:P0.n,enc:N&&N.encProbe?encPick(xSel==='custom'?null:P0):'cpu'};
+    const P0=XPRE[xSel]||XPRE.custom,fmt=xFmtNow(),ex={label:P0.n,fmt,enc:N&&N.encProbe?encPick(xSel==='custom'?null:P0,fmt):'cpu'};
     if(xSel!=='custom'){ex.ab=P0.ab;if(P0.mr)ex.maxrate=P0.mr;if(P0.lim){const g=xTarget(P0,total());ex.vb=g.vb;ex.lim=P0.lim}}
     nativeExport(+$('#xr').value,+$('#xf').value,+$('#xq').value,$('#xp').value,ex);
   };
@@ -2596,14 +2620,14 @@ async function nativeExport(res,fps,crf,preset,ex={}){
   const[bw,bh]=ASP[aspect],k=res/Math.min(bw,bh),W=even(bw*k),H=even(bh*k),n=Math.max(1,Math.round(T*fps));
   box.innerHTML=`<h2>Exportando…</h2><div class="bar"><i id="pbar"></i></div><p id="ptxt">Preparando o áudio</p><div class="btns"><button id="xC">Cancelar</button></div>`;
   xcancel=false;$('#xC').onclick=()=>{xcancel=true;$('#ptxt').textContent='Cancelando…'};
-  pause();sel=null;all();offline=true;exporting=true;
-  const back=()=>{offline=false;exporting=false;setAspect(aspect);t=0;all()};
+  pause();sel=null;XALPHA=!!(XFMT[ex.fmt]||{}).alpha;all();offline=true;exporting=true;
+  const back=()=>{offline=false;exporting=false;XALPHA=false;setAspect(aspect);t=0;all()};
   const tAll=performance.now();let jobPath=ex.path||null,tr0=0;
   try{
     let audio=null;try{audio=await mixAudio(T,p=>{$('#ptxt').textContent='Mixando o áudio '+Math.round(p*100)+'%'})}catch(e){console.warn('áudio',e)}
     if(xcancel){back();closeBox();return}
     $('#ptxt').textContent='Escolha onde salvar…';
-    const job=await N.exportBegin({w:W,h:H,fps,crf,preset,audio,name:P.name||'meu-video',vb:ex.vb,maxrate:ex.maxrate,ab:ex.ab,enc:ex.enc,path:ex.path});
+    const job=await N.exportBegin({w:W,h:H,fps,crf,preset,audio,name:P.name||'meu-video',vb:ex.vb,maxrate:ex.maxrate,ab:ex.ab,enc:ex.enc,fmt:ex.fmt||'h264',path:ex.path});
     if(!job){back();closeBox();return}
     jobPath=job.path;
     for(const c of clips)if(c.kind==='scene3d')for(const o of scrObjs(c)){const e=getScr(o,c);if(e&&e.tagName==='VIDEO'&&e.readyState<2)await new Promise(r=>{e.addEventListener('loadeddata',r,{once:true});setTimeout(r,5000)})}
@@ -2622,7 +2646,7 @@ async function nativeExport(res,fps,crf,preset,ex={}){
     const r=await N.exportEnd(job.id);back();
     if(!r.ok)throw new Error(r.err||'erro no FFmpeg');
     const secAll=(performance.now()-tAll)/1000,fpsR=n/Math.max(.001,(performance.now()-tr0)/1000);
-    box.innerHTML=`<h2>Pronto!</h2><p>Salvo em ${esc(r.path)}${r.size?` · ${mbs(r.size)}`:''}${ex.label?` · ${esc(ex.label)}`:''}</p><p class="note" style="margin:0">Levou ${fmtEta(secAll)} · ${fpsR>=10?Math.round(fpsR):fpsR.toFixed(1)} quadros por segundo · ${job.enc==='cpu'?'processador':'placa de vídeo ('+esc(encName(job.enc))+')'}</p>${ex.gpuErr?'<p class="note" style="margin:0;color:#ffcf6e">A placa de vídeo não conseguiu exportar este vídeo, então o Recorte usou o processador.</p>':''}${ex.lim&&r.size>ex.lim*1e6?`<p class="note" style="color:#ffcf6e">Passou um pouco de ${ex.lim} MB. Exporte de novo com 480p nos ajustes manuais.</p>`:''}<div class="btns"><button id="xC">Fechar</button><button class="pri" id="xS">Mostrar na pasta</button></div>`;
+    box.innerHTML=`<h2>Pronto!</h2><p>Salvo em ${esc(r.path)}${r.size?` · ${mbs(r.size)}`:''}${ex.label?` · ${esc(ex.label)}`:''} · ${esc((XFMT[job.fmt||ex.fmt]||XFMT.h264).n)}</p><p class="note" style="margin:0">Levou ${fmtEta(secAll)} · ${fpsR>=10?Math.round(fpsR):fpsR.toFixed(1)} quadros por segundo · ${job.enc==='cpu'?'processador':'placa de vídeo ('+esc(encName(job.enc))+')'}</p>${ex.gpuErr?'<p class="note" style="margin:0;color:#ffcf6e">A placa de vídeo não conseguiu exportar este vídeo, então o Recorte usou o processador.</p>':''}${ex.lim&&r.size>ex.lim*1e6?`<p class="note" style="color:#ffcf6e">Passou um pouco de ${ex.lim} MB. Exporte de novo com 480p nos ajustes manuais.</p>`:''}<div class="btns"><button id="xC">Fechar</button><button class="pri" id="xS">Mostrar na pasta</button></div>`;
     $('#xC').onclick=closeBox;$('#xS').onclick=()=>N.showInFolder(r.path);
   }catch(e){
     if(ex.enc&&ex.enc!=='cpu'&&!ex.retried&&jobPath&&!xcancel){back();console.warn('placa de vídeo falhou',e);return nativeExport(res,fps,crf,preset,{...ex,enc:'cpu',retried:true,path:jobPath,gpuErr:String(e.message||e)})}

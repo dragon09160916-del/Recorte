@@ -141,6 +141,7 @@ const FILTERS = {
   mp4: [{ name: 'Vídeo MP4', extensions: ['mp4'] }],
   webm: [{ name: 'Vídeo WebM', extensions: ['webm'] }],
   srt: [{ name: 'Legenda SRT', extensions: ['srt'] }],
+  mov: [{ name: 'Vídeo QuickTime (ProRes)', extensions: ['mov'] }],
   recorte: [{ name: 'Projeto Recorte', extensions: ['recorte'] }]
 };
 function defaultDir(ext) {
@@ -216,9 +217,9 @@ let jobN = 0;
 /* ---------- codificadores de placa de vídeo ---------- */
 // Testa de verdade (codifica 5 quadros) cada codificador que o FFmpeg tem: ter na lista não garante placa e driver.
 const GPU_ENC = [
-  { id: 'nvenc', enc: 'h264_nvenc', name: 'NVIDIA (NVENC)', pix: 'yuv420p' },
-  { id: 'qsv', enc: 'h264_qsv', name: 'Intel (Quick Sync)', pix: 'nv12' },
-  { id: 'amf', enc: 'h264_amf', name: 'AMD (AMF)', pix: 'nv12' },
+  { id: 'nvenc', enc: 'h264_nvenc', hevc: 'hevc_nvenc', name: 'NVIDIA (NVENC)', pix: 'yuv420p' },
+  { id: 'qsv', enc: 'h264_qsv', hevc: 'hevc_qsv', name: 'Intel (Quick Sync)', pix: 'nv12' },
+  { id: 'amf', enc: 'h264_amf', hevc: 'hevc_amf', name: 'AMD (AMF)', pix: 'nv12' },
 ];
 let encCache = null;
 const runFF = (args, ms) => new Promise(res => {
@@ -234,13 +235,66 @@ async function probeEncoders() {
   for (const g of GPU_ENC) {
     if (!new RegExp(`\\s${g.enc}\\s`).test(list)) continue;
     const r = await runFF(['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=1280x720:r=30', '-frames:v', '5', '-c:v', g.enc, '-pix_fmt', g.pix, '-f', 'null', '-'], 10000);
-    if (r.code === 0) ok.push({ id: g.id, name: g.name });
+    if (r.code !== 0) continue;
+    let hevc = false; // HEVC na mesma placa (placas antigas só fazem H.264)
+    if (new RegExp(`\\s${g.hevc}\\s`).test(list)) hevc = (await runFF(['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=1280x720:r=30', '-frames:v', '5', '-c:v', g.hevc, '-pix_fmt', g.pix, '-f', 'null', '-'], 10000)).code === 0;
+    ok.push({ id: g.id, name: g.name, hevc });
   }
   return (encCache = ok);
 }
 ipcMain.handle('enc-probe', () => probeEncoders());
 // argumentos do vídeo pra cada codificador (qualidade "crf" ou tamanho-alvo "vb", em kbps)
+// Formatos de saída. alpha = sai com fundo transparente (os quadros já chegam em RGBA)
+const FMT = {
+  h264: { ext: 'mp4', gpu: true },
+  hevc: { ext: 'mp4', gpu: true },
+  prores: { ext: 'mov' },
+  prores4444: { ext: 'mov', alpha: true },
+  vp9a: { ext: 'webm', alpha: true }
+};
+const fmtOf = o => FMT[o.fmt] ? o.fmt : 'h264';
+// a placa escolhida serve pra esse formato? (ProRes e VP9 são sempre no processador)
+function gpuFor(o) {
+  const f = fmtOf(o), g = GPU_ENC.find(x => x.id === o.enc);
+  if (!g || !FMT[f].gpu) return null;
+  if (f === 'hevc' && encCache && !encCache.some(x => x.id === g.id && x.hevc)) return null;
+  return g;
+}
 function videoArgs(o) {
+  const f = fmtOf(o);
+  if (f === 'hevc') return hevcArgs(o);
+  if (f === 'prores' || f === 'prores4444') { // 0 Proxy, 1 LT, 2 422, 3 HQ, 4 4444, 5 4444 XQ
+    const q = o.crf ?? 18, prof = f === 'prores4444' ? (q <= 14 ? 5 : 4) : q >= 23 ? 1 : q >= 20 ? 2 : 3;
+    return ['-c:v', 'prores_ks', '-profile:v', String(prof), '-vendor', 'apl0', '-pix_fmt', f === 'prores4444' ? 'yuva444p10le' : 'yuv422p10le', ...(f === 'prores4444' ? ['-alpha_bits', '16'] : [])];
+  }
+  if (f === 'vp9a') { // VP9 com canal alfa: o fundo transparente que navegador, OBS e editores entendem
+    const cu = { veryfast: 5, medium: 3, slow: 1 }[o.preset] ?? 3;
+    return ['-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-crf', String(Math.min(50, (o.crf ?? 18) + 12)), '-b:v', '0', '-row-mt', '1', '-deadline', 'good', '-cpu-used', String(cu), '-auto-alt-ref', '0'];
+  }
+  return h264Args(o);
+}
+// HEVC (H.265): mesma qualidade com ~metade do tamanho. tag hvc1 = abre no iPhone/Mac/QuickTime
+function hevcArgs(o) {
+  const g = gpuFor(o), crf = (o.crf ?? 18) + 4, vb = o.vb && Math.round(o.vb), mr = o.maxrate && Math.round(o.maxrate);
+  const rate = v => ['-b:v', `${v}k`, '-maxrate', `${Math.round(v * 1.25)}k`, '-bufsize', `${Math.round(v * 2)}k`];
+  const sp = { veryfast: 0, medium: 1, slow: 2 }[o.preset] ?? 1;
+  let a;
+  if (!g) {
+    a = ['-c:v', 'libx265', '-preset', o.preset || 'medium', '-pix_fmt', 'yuv420p', '-x265-params', 'log-level=error'];
+    if (vb) a.push(...rate(vb)); else { a.push('-crf', String(crf)); if (mr) a.push('-maxrate', `${mr}k`, '-bufsize', `${mr * 2}k`); }
+  } else if (g.id === 'nvenc') {
+    a = ['-c:v', 'hevc_nvenc', '-preset', ['p3', 'p5', 'p7'][sp], '-tune', 'hq', '-profile:v', 'main', '-pix_fmt', 'yuv420p', '-rc', 'vbr'];
+    if (vb) a.push(...rate(vb)); else { a.push('-cq', String(crf + 1), '-b:v', '0'); if (mr) a.push('-maxrate', `${mr}k`, '-bufsize', `${mr * 2}k`); }
+  } else if (g.id === 'qsv') {
+    a = ['-c:v', 'hevc_qsv', '-preset', ['veryfast', 'medium', 'slow'][sp], '-profile:v', 'main', '-pix_fmt', 'nv12'];
+    if (vb) a.push(...rate(vb)); else a.push('-global_quality', String(crf + 2));
+  } else {
+    a = ['-c:v', 'hevc_amf', '-quality', ['speed', 'balanced', 'quality'][sp], '-profile:v', 'main', '-pix_fmt', 'nv12'];
+    if (vb) a.push('-rc', 'vbr_peak', ...rate(vb)); else { const q = String(crf + 2); a.push('-rc', 'cqp', '-qp_i', q, '-qp_p', q); }
+  }
+  return [...a, '-tag:v', 'hvc1'];
+}
+function h264Args(o) {
   const g = GPU_ENC.find(x => x.id === o.enc), crf = o.crf ?? 18, vb = o.vb && Math.round(o.vb), mr = o.maxrate && Math.round(o.maxrate);
   const rate = v => ['-b:v', `${v}k`, '-maxrate', `${Math.round(v * 1.25)}k`, '-bufsize', `${Math.round(v * 2)}k`];
   if (!g) { // processador (x264)
@@ -267,7 +321,8 @@ function videoArgs(o) {
 ipcMain.handle('export-begin', async (_e, o) => {
   let out = o.path; // na nova tentativa (placa falhou → processador) já vem o mesmo arquivo
   if (!out) {
-    const r = await dialog.showSaveDialog(win, { defaultPath: path.join(defaultDir('mp4'), (o.name || 'meu-video') + '.mp4'), filters: FILTERS.mp4 });
+    const ext = FMT[fmtOf(o)].ext;
+    const r = await dialog.showSaveDialog(win, { defaultPath: path.join(defaultDir('mp4'), (o.name || 'meu-video') + '.' + ext), filters: FILTERS[ext] });
     if (r.canceled || !r.filePath) return null;
     out = r.filePath;
   }
@@ -282,8 +337,14 @@ ipcMain.handle('export-begin', async (_e, o) => {
   args.push('-map', '0:v');
   if (wav) args.push('-map', '1:a');
   args.push(...videoArgs(o));
-  if (wav) args.push('-c:a', 'aac', '-b:a', `${o.ab || 192}k`);
-  args.push('-movflags', '+faststart', out);
+  const f = fmtOf(o);
+  if (wav) { // ProRes leva áudio sem compressão (o que os editores esperam); WebM usa Opus
+    if (f === 'prores' || f === 'prores4444') args.push('-c:a', 'pcm_s16le');
+    else if (f === 'vp9a') args.push('-c:a', 'libopus', '-b:a', `${Math.max(128, o.ab || 160)}k`);
+    else args.push('-c:a', 'aac', '-b:a', `${o.ab || 192}k`);
+  }
+  if (FMT[f].ext !== 'webm') args.push('-movflags', '+faststart');
+  args.push(out);
 
   const proc = spawn(ffmpegPath, args, { stdio: ['pipe', 'ignore', 'pipe'] });
   const job = { proc, out, wav, err: '', closed: false, code: null };
@@ -292,7 +353,7 @@ ipcMain.handle('export-begin', async (_e, o) => {
   proc.stdin.on('error', () => {});
   const id = ++jobN;
   jobs.set(id, job);
-  return { id, path: out, enc: GPU_ENC.some(x => x.id === o.enc) ? o.enc : 'cpu' };
+  return { id, path: out, enc: gpuFor(o) ? o.enc : 'cpu', fmt: f };
 });
 
 ipcMain.handle('export-frame', async (_e, id, buf) => {

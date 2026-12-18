@@ -199,6 +199,16 @@ window.AJUDA = [
 <li><b>Personalizado</b> deixa você escolher tudo à mão.</li>
 <li><b>Codificador:</b> no Automático, o Recorte usa a placa de vídeo (NVIDIA, Intel ou AMD), que exporta bem mais rápido. Se ela falhar, ele refaz pelo processador sozinho. No fim, aparece quanto tempo levou.</li>
 </ul>`, go: ['Exportar agora', 'exp'] },
+  { id: 'formatos', cat: 'Exportar e desempenho', t: 'Formatos: HEVC, ProRes e fundo transparente', b: `
+<ul>
+<li><b>MP4 · H.264:</b> o padrão, abre em qualquer lugar.</li>
+<li><b>MP4 · HEVC (H.265):</b> mesma qualidade com mais ou menos metade do tamanho. Bom pra guardar e pra 4K. Abre no celular, no Windows 10/11, no Mac e nas redes; alguns programas antigos não abrem. Usa a placa de vídeo se ela fizer HEVC.</li>
+<li><b>MOV · ProRes 422:</b> pra continuar editando em outro programa (Premiere, DaVinci, Final Cut) quase sem perder qualidade. O arquivo fica bem grande. Em Qualidade dá pra escolher LT, 422 ou HQ.</li>
+<li><b>Fundo transparente:</b> sai só o que você colocou por cima (textos, elementos, logo, pessoa recortada), sem fundo. Pra usar por cima de outro vídeo.
+<ul><li><b>MOV · ProRes 4444</b> pra Premiere, DaVinci, After Effects e Final Cut.</li><li><b>WebM · VP9</b> é leve: OBS, sites, navegador e o próprio Recorte (importe e use <b>+ Sobrepor</b>).</li></ul></li>
+<li>Pra ter transparência, nada pode cobrir a tela toda: esconda a trilha do fundo (👁), ou use <b>chroma key</b> ou <b>remover fundo</b>. A janela de exportação mostra quanto do quadro atual vai ficar transparente.</li>
+</ul>
+<p class="tip">Na tela do editor o fundo continua preto; ele só fica transparente no arquivo. WhatsApp e Discord sempre saem em MP4 H.264, pra caber no limite e abrir em qualquer celular.</p>`, go: ['Exportar agora', 'exp'] },
 
   { id: 'proxy', cat: 'Exportar e desempenho', t: 'Prévia leve (vídeos 4K pesados)', b: `
 <ul>
