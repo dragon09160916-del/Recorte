@@ -96,6 +96,11 @@ Editor de vídeo em Electron. O dono do projeto fala português; responda e escr
 - `two`: no shader do warp, `Fx` espelha o u quando a face está de costas (`M[10]<0`), então texto/elemento ficam legíveis no giro. Fotos e vídeos continuam espelhados de costas.
 - A seção "Rotação 3D" (`r3mG()` dentro do `renderProps`) aparece pra vídeo, foto, texto e elemento; os presets (`data-r3p`) são os mesmos.
 
+## Exportação pela placa de vídeo
+- main.js `probeEncoders()` (IPC `enc-probe`, com cache): procura h264_nvenc / h264_qsv / h264_amf em `ffmpeg -encoders` e testa cada um codificando 5 quadros 1280×720 (ter na lista não garante placa/driver). `videoArgs(o)` monta os argumentos: x264 (crf/preset), NVENC (`-preset p3/p5/p7 -tune hq -rc vbr -cq crf+1`), QSV (`-global_quality crf+2`, nv12), AMF (`-quality speed/balanced/quality -rc cqp`, nv12); tamanho-alvo usa `-b:v/-maxrate/-bufsize` em todos. `export-begin` aceita `o.enc` e `o.path` (pula o "salvar como") e devolve `enc`.
+- Renderer: select `#xe` na janela de exportação (`ENC`, `xEnc` em localStorage `recorte:xenc`, `encPick`); no Automático, presets com limite de tamanho (`lim`) usam o processador. Se a exportação com placa der erro, `nativeExport` refaz sozinha com `enc:'cpu'` no mesmo arquivo (`retried`, `gpuErr`). "Pronto!" mostra o tempo total, quadros/s e o codificador usado.
+- Testado aqui só sem placa (o FFmpeg do Linux não tem esses codificadores) e com placa simulada (cai pro processador certinho). Falta testar numa placa de verdade.
+
 ## Atualização automática
 - `electron-updater` (dependência; vai no app). main.js: `getUpdater()` com `autoDownload=false`, `autoInstallOnAppQuit=true` e `setFeedURL` fixo (github dragon09160916-del/recorde, release) — não depende do app-update.yml. Só ativo com `app.isPackaged` no Windows, ou com `RECORTE_UPDATE_TEST=1` (testes; usa `forceDevUpdateConfig`). IPC `upd-check` / `upd-download` / `upd-install` (quitAndInstall) e eventos `upd` (available/none/progress/ready/error).
 - Renderer: `UPD` + `updBar()` (aviso fixo no canto: Baixar / O que mudou? / Depois; progresso; Reiniciar e atualizar com `saveNow()` antes). "Depois" grava `recorte:updSkip` (não insiste naquela versão, só em versões mais novas). Busca sozinho 8 s depois de abrir se `recorte:updAuto` não for '0'. Botão "Procurar agora" na tela Sobre. `updErr` traduz os erros comuns.

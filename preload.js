@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('native', {
   exportBegin: o => ipcRenderer.invoke('export-begin', o),
   exportFrame: (id, buf) => ipcRenderer.invoke('export-frame', id, buf),
   exportEnd: id => ipcRenderer.invoke('export-end', id),
+  encProbe: () => ipcRenderer.invoke('enc-probe'),
   exportCancel: id => ipcRenderer.invoke('export-cancel', id),
   // prévia leve (proxy)
   proxyMake: (id, src, h) => ipcRenderer.invoke('proxy-make', id, src, h),

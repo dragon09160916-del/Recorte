@@ -96,7 +96,7 @@ Chroma key, LUTs, filtros e ajustes de cor rodam na placa de vídeo, em resoluç
 
 ## Presets de exportação
 
-Na hora de exportar, escolha onde o vídeo vai: **YouTube**, **YouTube 4K**, **Shorts**, **Reels/TikTok**, **Instagram feed**, **WhatsApp**, **Discord** ou **Personalizado**. O Recorte acerta formato, resolução e qualidade, avisa se o formato do projeto não bate (com botão pra mudar ou reenquadrar) e, no WhatsApp e no Discord, calcula a qualidade pra caber no limite de tamanho.
+Na hora de exportar, escolha onde o vídeo vai: **YouTube**, **YouTube 4K**, **Shorts**, **Reels/TikTok**, **Instagram feed**, **WhatsApp**, **Discord** ou **Personalizado**. O Recorte acerta formato, resolução e qualidade, avisa se o formato do projeto não bate (com botão pra mudar ou reenquadrar) e, no WhatsApp e no Discord, calcula a qualidade pra caber no limite de tamanho. A exportação usa a **placa de vídeo** quando tem (NVIDIA NVENC, Intel Quick Sync ou AMD AMF), que é bem mais rápida, e volta pro processador sozinha se a placa falhar.
 
 ## Ajuda
 

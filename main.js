@@ -212,10 +212,64 @@ ipcMain.handle('proxy-clear', async () => {
 const jobs = new Map();
 let jobN = 0;
 
+/* ---------- codificadores de placa de vídeo ---------- */
+// Testa de verdade (codifica 5 quadros) cada codificador que o FFmpeg tem: ter na lista não garante placa e driver.
+const GPU_ENC = [
+  { id: 'nvenc', enc: 'h264_nvenc', name: 'NVIDIA (NVENC)', pix: 'yuv420p' },
+  { id: 'qsv', enc: 'h264_qsv', name: 'Intel (Quick Sync)', pix: 'nv12' },
+  { id: 'amf', enc: 'h264_amf', name: 'AMD (AMF)', pix: 'nv12' },
+];
+let encCache = null;
+const runFF = (args, ms) => new Promise(res => {
+  let out = '', done = false; const p = spawn(ffmpegPath, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+  p.stdout.on('data', d => { out += d; }); p.stderr.on('data', d => { out += d; });
+  const t = setTimeout(() => { if (!done) { try { p.kill('SIGKILL'); } catch {} } }, ms);
+  p.on('error', () => { done = true; clearTimeout(t); res({ code: -1, out }); });
+  p.on('close', code => { done = true; clearTimeout(t); res({ code, out }); });
+});
+async function probeEncoders() {
+  if (encCache) return encCache;
+  const list = (await runFF(['-hide_banner', '-encoders'], 8000)).out, ok = [];
+  for (const g of GPU_ENC) {
+    if (!new RegExp(`\\s${g.enc}\\s`).test(list)) continue;
+    const r = await runFF(['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=1280x720:r=30', '-frames:v', '5', '-c:v', g.enc, '-pix_fmt', g.pix, '-f', 'null', '-'], 10000);
+    if (r.code === 0) ok.push({ id: g.id, name: g.name });
+  }
+  return (encCache = ok);
+}
+ipcMain.handle('enc-probe', () => probeEncoders());
+// argumentos do vídeo pra cada codificador (qualidade "crf" ou tamanho-alvo "vb", em kbps)
+function videoArgs(o) {
+  const g = GPU_ENC.find(x => x.id === o.enc), crf = o.crf ?? 18, vb = o.vb && Math.round(o.vb), mr = o.maxrate && Math.round(o.maxrate);
+  const rate = v => ['-b:v', `${v}k`, '-maxrate', `${Math.round(v * 1.25)}k`, '-bufsize', `${Math.round(v * 2)}k`];
+  if (!g) { // processador (x264)
+    const a = ['-c:v', 'libx264', '-preset', o.preset || 'medium', '-profile:v', 'high', '-pix_fmt', 'yuv420p'];
+    if (vb) a.push(...rate(vb)); else { a.push('-crf', String(crf)); if (mr) a.push('-maxrate', `${mr}k`, '-bufsize', `${mr * 2}k`); }
+    return a;
+  }
+  const sp = { veryfast: 0, medium: 1, slow: 2 }[o.preset] ?? 1;
+  if (g.id === 'nvenc') {
+    const a = ['-c:v', 'h264_nvenc', '-preset', ['p3', 'p5', 'p7'][sp], '-tune', 'hq', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-rc', 'vbr'];
+    if (vb) a.push(...rate(vb)); else { a.push('-cq', String(crf + 1), '-b:v', '0'); if (mr) a.push('-maxrate', `${mr}k`, '-bufsize', `${mr * 2}k`); }
+    return a;
+  }
+  if (g.id === 'qsv') {
+    const a = ['-c:v', 'h264_qsv', '-preset', ['veryfast', 'medium', 'slow'][sp], '-profile:v', 'high', '-pix_fmt', 'nv12'];
+    if (vb) a.push(...rate(vb)); else a.push('-global_quality', String(crf + 2));
+    return a;
+  }
+  const a = ['-c:v', 'h264_amf', '-quality', ['speed', 'balanced', 'quality'][sp], '-profile:v', 'high', '-pix_fmt', 'nv12'];
+  if (vb) a.push('-rc', 'vbr_peak', ...rate(vb)); else { const q = String(crf + 2); a.push('-rc', 'cqp', '-qp_i', q, '-qp_p', q, '-qp_b', q); }
+  return a;
+}
+
 ipcMain.handle('export-begin', async (_e, o) => {
-  const r = await dialog.showSaveDialog(win, { defaultPath: path.join(defaultDir('mp4'), (o.name || 'meu-video') + '.mp4'), filters: FILTERS.mp4 });
-  if (r.canceled || !r.filePath) return null;
-  const out = r.filePath;
+  let out = o.path; // na nova tentativa (placa falhou → processador) já vem o mesmo arquivo
+  if (!out) {
+    const r = await dialog.showSaveDialog(win, { defaultPath: path.join(defaultDir('mp4'), (o.name || 'meu-video') + '.mp4'), filters: FILTERS.mp4 });
+    if (r.canceled || !r.filePath) return null;
+    out = r.filePath;
+  }
   let wav = null;
   if (o.audio) {
     wav = path.join(os.tmpdir(), `recorte-audio-${Date.now()}.wav`);
@@ -226,9 +280,7 @@ ipcMain.handle('export-begin', async (_e, o) => {
   if (wav) args.push('-i', wav);
   args.push('-map', '0:v');
   if (wav) args.push('-map', '1:a');
-  args.push('-c:v', 'libx264', '-preset', o.preset || 'medium', '-profile:v', 'high', '-pix_fmt', 'yuv420p');
-  if (o.vb) args.push('-b:v', `${Math.round(o.vb)}k`, '-maxrate', `${Math.round(o.vb * 1.25)}k`, '-bufsize', `${Math.round(o.vb * 2)}k`); // tamanho-alvo (WhatsApp, Discord)
-  else { args.push('-crf', String(o.crf ?? 18)); if (o.maxrate) args.push('-maxrate', `${Math.round(o.maxrate)}k`, '-bufsize', `${Math.round(o.maxrate * 2)}k`); }
+  args.push(...videoArgs(o));
   if (wav) args.push('-c:a', 'aac', '-b:a', `${o.ab || 192}k`);
   args.push('-movflags', '+faststart', out);
 
@@ -239,7 +291,7 @@ ipcMain.handle('export-begin', async (_e, o) => {
   proc.stdin.on('error', () => {});
   const id = ++jobN;
   jobs.set(id, job);
-  return { id, path: out };
+  return { id, path: out, enc: GPU_ENC.some(x => x.id === o.enc) ? o.enc : 'cpu' };
 });
 
 ipcMain.handle('export-frame', async (_e, id, buf) => {

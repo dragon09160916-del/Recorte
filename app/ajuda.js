@@ -159,6 +159,7 @@ window.AJUDA = [
 <li>Se o formato do projeto não bater com o preset, ele avisa e oferece mudar ou reenquadrar.</li>
 <li>No WhatsApp e no Discord, ele calcula a qualidade pra caber no limite de tamanho.</li>
 <li><b>Personalizado</b> deixa você escolher tudo à mão.</li>
+<li><b>Codificador:</b> no Automático, o Recorte usa a placa de vídeo (NVIDIA, Intel ou AMD), que exporta bem mais rápido. Se ela falhar, ele refaz pelo processador sozinho. No fim, aparece quanto tempo levou.</li>
 </ul>`, go: ['Exportar agora', 'exp'] },
 
   { id: 'proxy', cat: 'Exportar e desempenho', t: 'Prévia leve (vídeos 4K pesados)', b: `

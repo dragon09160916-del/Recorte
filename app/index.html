@@ -2016,6 +2016,15 @@ function xTarget(pr,T){
   return{vb:Math.max(150,Math.round(vb)),res,fits:vb>=150,est:((Math.max(150,vb)+pr.ab)*T/8000)};
 }
 let xSel=(()=>{try{return localStorage['recorte:xpre']||'yt'}catch(e){return'yt'}})();
+// codificador: 'auto' (placa de vídeo se tiver), um id detectado (nvenc/qsv/amf) ou 'cpu'
+let ENC=null,xEnc=(()=>{try{return localStorage['recorte:xenc']||'auto'}catch(e){return'auto'}})();
+const encName=id=>id==='cpu'?'processador':((ENC||[]).find(x=>x.id===id)?.name||id);
+function encPick(pr){if(xEnc!=='auto')return(xEnc==='cpu'||(ENC||[]).some(x=>x.id===xEnc))?xEnc:'cpu';if(pr&&pr.lim)return'cpu';return ENC&&ENC[0]?ENC[0].id:'cpu'}
+function encUI(){const el=$('#xe'),nt=$('#xeN');if(!el)return;
+  if(ENC===null){el.innerHTML='<option>Procurando placa de vídeo…</option>';el.disabled=true;return}
+  el.disabled=false;el.innerHTML=`<option value="auto">Automático: ${ENC[0]?ENC[0].name:'processador'}</option>${ENC.map(x=>`<option value="${x.id}">Placa de vídeo: ${x.name}</option>`).join('')}<option value="cpu">Processador (x264)</option>`;
+  el.value=(xEnc==='auto'||xEnc==='cpu'||ENC.some(x=>x.id===xEnc))?xEnc:'auto';
+  const pr=XPRE[xSel];nt.textContent=!ENC.length?'Nenhuma placa de vídeo compatível encontrada: a exportação usa o processador.':pr&&pr.lim&&el.value==='auto'?'Pra caber no limite de tamanho, este preset usa o processador (mais preciso).':'A placa de vídeo exporta bem mais rápido. Se ela falhar, o Recorte refaz pelo processador sozinho.'}
 function nativeExportModal(){
   const T=total(),pr=XPRE[xSel]||XPRE.yt,tg=pr.lim?xTarget(pr,T):null;
   const warn=[];
@@ -2026,6 +2035,7 @@ function nativeExportModal(){
   <div class="chips t" id="xpre">${Object.entries(XPRE).map(([k,v])=>`<button data-xpr="${k}" class="${k===xSel?'on':''}" style="flex-direction:column;gap:2px;min-height:48px"><b style="font-size:12px">${v.n}</b><span style="font-size:10px;color:var(--mu)">${v.sub}</span></button>`).join('')}</div>
   ${pr.info?`<p class="note" style="margin:0">${pr.info}${tg?` Vai ficar com ~${mbs(Math.min(tg.est,pr.lim)*1e6)} (${tg.res}p).`:''}</p>`:''}
   ${warn.join('')}
+  ${N&&N.encProbe?`<label style="display:grid;gap:4px">Codificador<select id="xe"></select></label><p class="note" id="xeN" style="margin:-4px 0 0"></p>`:''}
   <details id="xadv" ${xSel==='custom'?'open':''}><summary style="cursor:pointer;color:var(--mu);font-size:13px">Ajustes manuais</summary><div style="display:grid;gap:10px;margin-top:10px">
   <label>Resolução<select id="xr">${Object.entries({...RES,480:'480p (leve)'}).sort((a,b)=>a[0]-b[0]).map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select></label>
   <label>Quadros por segundo<select id="xf"><option>24</option><option>30</option><option>60</option></select></label>
@@ -2034,6 +2044,7 @@ function nativeExportModal(){
   <p class="note" style="margin:0">Renderiza quadro a quadro e grava em MP4 (H.264) com o FFmpeg, sem perder quadro.</p>
   <div class="btns"><button id="xC">Cancelar</button><button class="pri" id="xGo">Escolher onde salvar</button></div>`;
   ovl.classList.add('on');$('#xC').onclick=closeBox;
+  if($('#xe')){encUI();if(ENC===null)N.encProbe().then(l=>{ENC=l||[];encUI()}).catch(()=>{ENC=[];encUI()});$('#xe').onchange=e=>{xEnc=e.target.value;try{localStorage['recorte:xenc']=xEnc}catch(er){}encUI()}}
   const cu=JSON.parse((()=>{try{return localStorage['recorte:xcustom']||'{}'}catch(e){return'{}'}})());
   const v=xSel==='custom'?{res:cu.res||1080,fps:cu.fps||30,crf:cu.crf||18,p:cu.p||'medium'}:{res:tg?tg.res:pr.res,fps:pr.fps,crf:pr.crf||18,p:pr.p};
   $('#xr').value=v.res;$('#xf').value=v.fps;$('#xq').value=v.crf;$('#xp').value=v.p;
@@ -2042,7 +2053,7 @@ function nativeExportModal(){
   box.querySelectorAll('[data-xasp]').forEach(b=>b.onclick=()=>{const s0=snap();setAspect(b.dataset.xasp);push(s0);all();nativeExportModal()});
   box.querySelectorAll('[data-xrf]').forEach(b=>b.onclick=()=>{closeBox();rfModal()});
   $('#xGo').onclick=()=>{
-    const P0=XPRE[xSel]||XPRE.custom,ex={label:P0.n};
+    const P0=XPRE[xSel]||XPRE.custom,ex={label:P0.n,enc:N&&N.encProbe?encPick(xSel==='custom'?null:P0):'cpu'};
     if(xSel!=='custom'){ex.ab=P0.ab;if(P0.mr)ex.maxrate=P0.mr;if(P0.lim){const g=xTarget(P0,total());ex.vb=g.vb;ex.lim=P0.lim}}
     nativeExport(+$('#xr').value,+$('#xf').value,+$('#xq').value,$('#xp').value,ex);
   };
@@ -2107,30 +2118,35 @@ async function nativeExport(res,fps,crf,preset,ex={}){
   xcancel=false;$('#xC').onclick=()=>{xcancel=true;$('#ptxt').textContent='Cancelando…'};
   pause();sel=null;all();offline=true;exporting=true;
   const back=()=>{offline=false;exporting=false;setAspect(aspect);t=0;all()};
+  const tAll=performance.now();let jobPath=ex.path||null,tr0=0;
   try{
     let audio=null;try{audio=await mixAudio(T,p=>{$('#ptxt').textContent='Mixando o áudio '+Math.round(p*100)+'%'})}catch(e){console.warn('áudio',e)}
     if(xcancel){back();closeBox();return}
     $('#ptxt').textContent='Escolha onde salvar…';
-    const job=await N.exportBegin({w:W,h:H,fps,crf,preset,audio,name:P.name||'meu-video',vb:ex.vb,maxrate:ex.maxrate,ab:ex.ab});
+    const job=await N.exportBegin({w:W,h:H,fps,crf,preset,audio,name:P.name||'meu-video',vb:ex.vb,maxrate:ex.maxrate,ab:ex.ab,enc:ex.enc,path:ex.path});
     if(!job){back();closeBox();return}
+    jobPath=job.path;
     for(const c of clips)if(c.kind==='scene3d')for(const o of scrObjs(c)){const e=getScr(o,c);if(e&&e.tagName==='VIDEO'&&e.readyState<2)await new Promise(r=>{e.addEventListener('loadeddata',r,{once:true});setTimeout(r,5000)})}
     for(const c of clips)if(c.kind==='video'){const e=getEl(c);if(e&&e.readyState<2)await new Promise(r=>{e.addEventListener('loadeddata',r,{once:true});setTimeout(r,5000)})}
     for(const c of clips)if(c.bgr)await loadSeg(mOf(c));
     if(clips.some(c=>c.kind==='scene3d')){$('#ptxt').textContent='Preparando o 3D…';await ensure3D();if(R3)for(const c of clips)if(c.kind==='scene3d')await R3.prepare(c.id,list3(c,0))}
-    cv.width=W;cv.height=H;const tr0=performance.now();
+    cv.width=W;cv.height=H;tr0=performance.now();
     for(let i=0;i<n;i++){
       if(xcancel){await N.exportCancel(job.id);back();closeBox();toast('Exportação cancelada');return}
       t=i/fps;await seekAll();draw();
       const r=await N.exportFrame(job.id,ctx.getImageData(0,0,W,H).data.buffer);
       if(!r.ok)throw new Error(r.err||'o FFmpeg parou');
-      if(i%3===0||i===n-1){const el=(performance.now()-tr0)/1000,eta=el/(i+1)*(n-i-1);$('#pbar').style.width=((i+1)/n*100)+'%';$('#ptxt').textContent=`Quadro ${i+1} de ${n} · ${W}×${H} · falta ~${fmtEta(eta)}`;await new Promise(r=>setTimeout(r,0))}
+      if(i%3===0||i===n-1){const el=(performance.now()-tr0)/1000,eta=el/(i+1)*(n-i-1);$('#pbar').style.width=((i+1)/n*100)+'%';$('#ptxt').textContent=`Quadro ${i+1} de ${n} · ${W}×${H} · ${job.enc==='cpu'?'processador':'placa de vídeo'} · falta ~${fmtEta(eta)}`;await new Promise(r=>setTimeout(r,0))}
     }
     $('#ptxt').textContent='Finalizando o arquivo…';
     const r=await N.exportEnd(job.id);back();
     if(!r.ok)throw new Error(r.err||'erro no FFmpeg');
-    box.innerHTML=`<h2>Pronto!</h2><p>Salvo em ${esc(r.path)}${r.size?` · ${mbs(r.size)}`:''}${ex.label?` · ${esc(ex.label)}`:''}</p>${ex.lim&&r.size>ex.lim*1e6?`<p class="note" style="color:#ffcf6e">Passou um pouco de ${ex.lim} MB. Exporte de novo com 480p nos ajustes manuais.</p>`:''}<div class="btns"><button id="xC">Fechar</button><button class="pri" id="xS">Mostrar na pasta</button></div>`;
+    const secAll=(performance.now()-tAll)/1000,fpsR=n/Math.max(.001,(performance.now()-tr0)/1000);
+    box.innerHTML=`<h2>Pronto!</h2><p>Salvo em ${esc(r.path)}${r.size?` · ${mbs(r.size)}`:''}${ex.label?` · ${esc(ex.label)}`:''}</p><p class="note" style="margin:0">Levou ${fmtEta(secAll)} · ${fpsR>=10?Math.round(fpsR):fpsR.toFixed(1)} quadros por segundo · ${job.enc==='cpu'?'processador':'placa de vídeo ('+esc(encName(job.enc))+')'}</p>${ex.gpuErr?'<p class="note" style="margin:0;color:#ffcf6e">A placa de vídeo não conseguiu exportar este vídeo, então o Recorte usou o processador.</p>':''}${ex.lim&&r.size>ex.lim*1e6?`<p class="note" style="color:#ffcf6e">Passou um pouco de ${ex.lim} MB. Exporte de novo com 480p nos ajustes manuais.</p>`:''}<div class="btns"><button id="xC">Fechar</button><button class="pri" id="xS">Mostrar na pasta</button></div>`;
     $('#xC').onclick=closeBox;$('#xS').onclick=()=>N.showInFolder(r.path);
-  }catch(e){back();box.innerHTML=`<h2>Deu erro na exportação</h2><p>${esc(e.message||e)}</p><div class="btns"><button id="xC">Fechar</button></div>`;$('#xC').onclick=closeBox}
+  }catch(e){
+    if(ex.enc&&ex.enc!=='cpu'&&!ex.retried&&jobPath&&!xcancel){back();console.warn('placa de vídeo falhou',e);return nativeExport(res,fps,crf,preset,{...ex,enc:'cpu',retried:true,path:jobPath,gpuErr:String(e.message||e)})}
+    back();box.innerHTML=`<h2>Deu erro na exportação</h2><p>${esc(e.message||e)}</p><div class="btns"><button id="xC">Fechar</button></div>`;$('#xC').onclick=closeBox}
 }
 
 /* ---------- início ---------- */
