@@ -68,6 +68,8 @@ header select{background:var(--pn2);border:1px solid var(--ln);border-radius:9px
 <style>
 #stage{display:flex;flex-direction:column;background:#0b0c0e}
 .view{flex:1;display:flex;align-items:center;justify-content:center;padding:12px;min-height:0;position:relative}
+#trkOv{position:absolute;pointer-events:none;display:none;z-index:5}#cv.trkpick{cursor:crosshair}
+.trkp{width:100%;border-radius:10px;background:#000;display:block}
 @media(max-width:899px){.view{height:44vh;flex:none}}
 #cv{max-width:100%;max-height:100%;width:auto;height:auto;background:#000;box-shadow:0 10px 40px #0008;touch-action:none;border-radius:4px}
 #cv.pick{cursor:crosshair}
@@ -112,7 +114,7 @@ header select{background:var(--pn2);border:1px solid var(--ln);border-radius:9px
 .toast.on{display:block}
 </style>
 <section id="stage">
-  <div class="view" id="view"><canvas id="cv" width="1280" height="720" aria-label="Pré-visualização"></canvas>
+  <div class="view" id="view"><canvas id="cv" width="1280" height="720" aria-label="Pré-visualização"></canvas><canvas id="trkOv" aria-hidden="true"></canvas>
     <textarea class="ted" id="ted" aria-label="Editar texto na tela"></textarea>
     <div class="toast" id="toast"></div>
     <div id="updBar" role="status"></div>
@@ -1167,7 +1169,7 @@ window.addEventListener('pointermove',e=>{
     for(const row of document.querySelectorAll('.row')){const r=row.getBoundingClientRect();if(e.clientY>=r.top&&e.clientY<r.bottom){const i=+row.dataset.tr,x=P.tracks[i];if(TK[x.k].acc.includes(c.kind)&&!x.lock)c.track=i}}
   }else if(drag.mode==='l'){
     let ns=snapTo(o.start+dx,pts);const minS=isMed(c)?o.start-o.inP/o.speed:-1e9;ns=clamp(ns,Math.max(0,minS),o.start+o.dur-.1);
-    c.start=ns;c.dur=o.dur-(ns-o.start);if(isMed(c))c.inP=o.inP+(ns-o.start)*o.speed;c.kf=clone(o.kf||{});shiftKf(c,ns-o.start);
+    c.start=ns;c.dur=o.dur-(ns-o.start);if(isMed(c))c.inP=o.inP+(ns-o.start)*o.speed;c.kf=clone(o.kf||{});shiftKf(c,ns-o.start);if(c.trk){const dt=ns-o.start;c.trk.pts=c.trk.pts.map(q=>[+(q[0]-dt).toFixed(3),...q.slice(1)]).filter(q=>q[0]>=-.001&&q[0]<=c.dur+.001);if(!c.trk.pts.length)delete c.trk}
   }else{
     let ne=snapTo(o.start+o.dur+dx,pts);const maxD=isMed(c)&&m?(m.dur-o.inP)/o.speed:1e9;c.dur=clamp(ne-o.start,.1,maxD);
   }
@@ -1188,6 +1190,7 @@ $('#zoom').oninput=e=>{const sc=$('#scroll'),mid=(sc.scrollLeft+sc.clientWidth/2
 let pd=null;
 cv.addEventListener('pointerdown',e=>{
   if(exporting)return;const r=cv.getBoundingClientRect();
+  if(TRK.pick){const c=byId(sel);if(!c)return;const p=cvPt(e);TRK.drag={x0:p[0],y0:p[1],x1:p[0],y1:p[1]};cv.setPointerCapture(e.pointerId);trkOverlay(true);return}
   if(picking){const c=byId(sel);const x=Math.floor((e.clientX-r.left)/r.width*cv.width),y=Math.floor((e.clientY-r.top)/r.height*cv.height);try{const d=ctx.getImageData(x,y,1,1).data;const s=snap();c.ckc='#'+[d[0],d[1],d[2]].map(v=>v.toString(16).padStart(2,'0')).join('');c.ck=true;push(s)}catch(err){}picking=false;cv.classList.remove('pick');renderProps();return}
   const c=byId(sel);
   pd={x:e.clientX,y:e.clientY,mv:false,r};
@@ -1196,12 +1199,12 @@ cv.addEventListener('pointerdown',e=>{
   else if(c&&c.kind==='cap'){pd.cap=true;pd.o={y:P.cap.y};pd.s=snap()}
   cv.setPointerCapture(e.pointerId);
 });
-cv.addEventListener('pointermove',e=>{if(!pd)return;const dx=e.clientX-pd.x,dy=e.clientY-pd.y;if(Math.hypot(dx,dy)>4)pd.mv=true;if(!pd.mv)return;
+cv.addEventListener('pointermove',e=>{if(TRK.drag){const p=cvPt(e);TRK.drag.x1=p[0];TRK.drag.y1=p[1];trkOverlay(true);return}if(!pd)return;const dx=e.clientX-pd.x,dy=e.clientY-pd.y;if(Math.hypot(dx,dy)>4)pd.mv=true;if(!pd.mv)return;
   if(pd.orb){const c=pd.orb,cy=Math.round(pd.o.cy-dx*.4),cp=clamp(Math.round(pd.o.cp+dy*.3),-80,80);if(c.kf?.cy?.length)setKey(c,'cy',pd.l,cy);else c.cy=cy;if(c.kf?.cp?.length)setKey(c,'cp',pd.l,cp);else c.cp=cp;return}
   if(pd.cap){P.cap.y=clamp(Math.round(pd.o.y+dy/pd.r.height*100),-45,45);return}
   if(pd.c){let x=Math.round((pd.o.x+dx/pd.r.width*100)*10)/10,y=Math.round((pd.o.y+dy/pd.r.height*100)*10)/10;if(Math.abs(x)<1.5)x=0;if(Math.abs(y)<1.5)y=0;const c=pd.c;
     if(c.kf?.x?.length)setKey(c,'x',pd.l,x);else c.x=x;if(c.kf?.y?.length)setKey(c,'y',pd.l,y);else c.y=y}});
-cv.addEventListener('pointerup',()=>{if(!pd)return;if(pd.mv&&(pd.c||pd.cap||pd.orb)){push(pd.s);renderProps();renderTL()}else if(!pd.mv){clickTs.push(setTimeout(()=>{clickTs=[];if(!tedOn)playing?pause():play()},240))}pd=null});
+cv.addEventListener('pointerup',()=>{if(TRK.drag){trkPickEnd();return}if(!pd)return;if(pd.mv&&(pd.c||pd.cap||pd.orb)){push(pd.s);renderProps();renderTL()}else if(!pd.mv){clickTs.push(setTimeout(()=>{clickTs=[];if(!tedOn)playing?pause():play()},240))}pd=null});
 let tedOn=null,clickTs=[],wheelS=null,wheelT=0;
 cv.addEventListener('wheel',e=>{const c=byId(sel);if(!c||c.kind!=='scene3d'||trOf(c).lock)return;e.preventDefault();const l=lt(c);if(!wheelS)wheelS=snap();const v=clamp(+(val(c,'cd',l)*(1+e.deltaY*.001)).toFixed(2),1.5,20);if(c.kf?.cd?.length)setKey(c,'cd',l,v);else c.cd=v;clearTimeout(wheelT);wheelT=setTimeout(()=>{push(wheelS);wheelS=null;renderProps()},400)},{passive:false});
 cv.addEventListener('dblclick',e=>{
@@ -1230,6 +1233,7 @@ function setSpeed(c,v){
   if(m&&isMed(c)){const maxD=Math.max(.1,(m.dur-c.inP)/v);if(nd>maxD)nd=maxD}
   const r=nd/old;c.dur=nd;c.speed=+v.toFixed(3);
   for(const k in c.kf)c.kf[k]=c.kf[k].map(p=>[+(p[0]*r).toFixed(3),p[1],...p.slice(2)]);
+  if(c.trk)c.trk.pts=c.trk.pts.map(q=>[+(q[0]*r).toFixed(3),...q.slice(1)]);
   if(c.track===mainIdx()){const dl=nd-old;for(const x of clips)if(x!==c&&x.track===c.track&&x.start>=end-.01)x.start=Math.max(0,x.start+dl)}
 }
 function split(){const c=clipToSplit();if(!c)return;commit(()=>{sel=splitAt(c,t).id})}
@@ -1304,7 +1308,7 @@ const SEL=(k,l,opts,cur)=>`<div class="rw w"><span>${l}</span><select data-k="${
 const optsOf=(o,cur)=>Object.entries(o).map(([k,n])=>`<option value="${k}" ${k===cur?'selected':''}>${n}</option>`).join('');
 const COL=(k,l)=>{const c=byId(sel);return `<div class="rw w"><span>${l}</span><input type="color" data-k="${k}" value="${c[k]}"></div>`};
 // cada seção do painel → tópico da Ajuda
-const HELPG={ck:'chroma',bgr:'fundo',cor:'cor',flt:'cor',vfx:'voz',eq:'voz',dn:'ruido',vel:'velocidade',pos:'keyframes',tr:'transicoes',fd:'transicoes',anim:'texto',ctx:'texto',txt:'texto',shp:'texto',capst:'legendas',pip:'pip',mask:'pip',bl2:'pip',bg:'formato',r3m:'rot3d',c3:'cena3d',h3:'cena3d',l3:'cena3d',m3:'cena3d',o3:'cena3d',p3:'cena3d',fx3:'cena3d',snd:'audio',mix:'mixer',beat:'audio',mk:'timeline',trk:'camadas',lay:'camadas',keys:'atalhos',mkeys:'atalhos'};
+const HELPG={ck:'chroma',bgr:'fundo',cor:'cor',flt:'cor',vfx:'voz',eq:'voz',dn:'ruido',vel:'velocidade',pos:'keyframes',tr:'transicoes',fd:'transicoes',anim:'texto',ctx:'texto',txt:'texto',shp:'texto',capst:'legendas',pip:'pip',mask:'pip',bl2:'pip',bg:'formato',r3m:'rot3d',c3:'cena3d',h3:'cena3d',l3:'cena3d',m3:'cena3d',o3:'cena3d',p3:'cena3d',fx3:'cena3d',snd:'audio',mix:'mixer',beat:'audio',mk:'timeline',trk:'rastreio',lay:'camadas',keys:'atalhos',mkeys:'atalhos'};
 const G2=(key,title,body,id)=>`<details class="grp" data-g="${key}" ${id?`id="${id}"`:''} ${closedG.has(key)?'':'open'}><summary>${title}${HELPG[key]&&window.AJUDA?`<button class="hq" data-help="${HELPG[key]}" title="Como funciona">?</button>`:''}</summary>${body}</details>`;
 function capStyleHTML(){return G2('capst','Estilo de todas as legendas',`<div class="chips t">${Object.entries(CST).map(([k,n])=>`<button data-cst="${k}" class="${P.cap.st===k?'on':''}">${n}</button>`).join('')}</div><div style="height:10px"></div><div class="rw w"><span>Fonte</span><select data-ck="font">${fontOpts(P.cap.font,'Padrão do estilo')}</select></div>${RC('size','Tamanho',3,14,.5)}${RC('y','Altura',-45,45,1)}<div class="rw w"><span>Destaque</span><input type="color" data-ck="hl" value="${P.cap.hl}"></div><div class="tgl"><button data-cup="1" class="${P.cap.upper?'on':''}">MAIÚSCULAS</button><button data-capedit="1">Editor de legendas</button></div>`)}
 function trackProps(){
@@ -1367,6 +1371,7 @@ function renderProps(){
     h+=G2('cor','Ajuste de cor',`${R('br','Brilho',30,200,1)}${R('ct','Contraste',30,200,1)}${R('sat','Saturação',0,250,1)}${R('expo','Exposição',-100,100,1)}${R('temp','Temperatura',-100,100,1)}${R('tint','Tonalidade',-100,100,1)}${R('hil','Realces',-100,100,1)}${R('shd','Sombras',-100,100,1)}${R('vig','Vinheta',0,100,1)}${R('sharp','Nitidez',0,100,1)}${R('grain','Granulado',0,100,1)}${R('blur','Desfoque',0,20,.5)}<div class="tgl"><button data-cz="1">Zerar ajustes</button></div><p class="note" style="margin-top:6px">${!gxOK()?'Sem WebGL2 aqui: exposição, temperatura e os ajustes finos não aparecem.':GX.soft?'Este PC está sem aceleração de vídeo: os ajustes finos usam a placa em modo simulado.':'Cor, chroma key e LUT rodam na placa de vídeo, em resolução cheia.'}</p>`);
     h+=G2('bg','Fundo e mesclagem',`<div class="tgl"><button data-bg="none" class="${c.bg==='none'?'on':''}">Preto</button><button data-bg="blur" class="${c.bg==='blur'?'on':''}">Desfocado</button><button data-bg="color" class="${c.bg==='color'?'on':''}">Cor</button></div>${c.bg==='color'?`<div style="height:8px"></div>${COL('bgc','Cor do fundo')}`:''}<div style="height:8px"></div>${SEL('blend','Mesclagem',optsOf(BLEND,c.blend))}`);
   }
+  if(c.kind==='video')h+=trkPanel(c);
   if(c.kind==='text'||c.kind==='shape')h+=r3mG();
   if(vis||c.kind==='text'||c.kind==='shape'||c.kind==='scene3d'){const onMain=c.track===mainIdx();h+=G2('lay','Camadas',`<div class="tgl"><button data-lay="-1">⬆ Pra frente</button><button data-lay="1" ${onMain?'disabled':''}>⬇ Pra trás</button></div><div class="tgl"><button data-lay="-2">⏫ Frente de tudo</button><button data-lay="2" ${onMain?'disabled':''}>⏬ Trás de tudo</button></div><p class="note" style="margin-top:8px">${onMain?'Este clipe está no vídeo principal, que é a camada de baixo. "Pra frente" leva ele pra cima dos outros.':'A trilha de cima aparece na frente. Vídeos e fotos podem ficar na frente dos textos.'} Atalhos: Ctrl+] e Ctrl+[ (com Shift: de tudo).</p>`)}
   if(c.kind==='text'||c.kind==='shape')h+=G2('bl2','Mesclagem',SEL('blend','Modo',optsOf(BLEND,c.blend)));
@@ -1455,6 +1460,7 @@ Pn.addEventListener('click',e=>{
   if(d.norm){if(!normalize(c)){toast('Sem áudio pra normalizar');return}toast('Volume ajustado para '+Math.round(c.vol*100)+'%')}
   else if(d.kd){const k=d.kd,l=lt(c),i=kIdx(c,k,l);if(i>=0){c.kf[k].splice(i,1);if(!c.kf[k].length){c[k]=val(c,k,l);delete c.kf[k]}}else setKey(c,k,l,val(c,k,l))}
   else if(d.kcv){curveModal();return}
+  else if(d.trk){trkAction(c,d.trk,b);return}
   else if(d.kclr){const l=lt(c);for(const k of KALL){c[k]=val(c,k,l)}c.kf={}}
   else if(d.b)c[d.b]=!c[d.b];
   else if(d.anim)c.anim=d.anim;
@@ -1953,6 +1959,7 @@ function meterTick(now){
     const lu=document.getElementById('mxLu');if(lu)lu.innerHTML=isFinite(MT.lufs)&&MT.lufs>-70?`${MT.lufs.toFixed(1)} <small>LUFS</small>`:'— <small>LUFS</small>';
     const cl=document.getElementById('mxClip');if(cl)cl.classList.toggle('on',MT.clip);}
   if(scOn&&drawN!==scLast&&now-scT>90){scT=now;scLast=drawN;scopeDraw()}
+  trkOverlay();
   requestAnimationFrame(meterTick);
 }
 requestAnimationFrame(meterTick);
@@ -2099,6 +2106,138 @@ function cvDraw(){
   const b=Array.isArray(e)?e:EZB[e];if(b){Y.strokeStyle='#ffffff80';Y.lineWidth=2;Y.beginPath();Y.moveTo(bx(0),by(0));Y.lineTo(bx(b[0]),by(b[1]));Y.moveTo(bx(1),by(1));Y.lineTo(bx(b[2]),by(b[3]));Y.stroke();
     for(const[hx,hy]of[[b[0],b[1]],[b[2],b[3]]]){Y.fillStyle='#fff';Y.beginPath();Y.arc(bx(hx),by(hy),13,0,7);Y.fill()}}
   else{Y.fillStyle='#ffffff60';Y.font='600 22px Inter,sans-serif';Y.textAlign='center';Y.fillText('sem alças',S/2,S-18)}
+}
+
+/* ---------- rastreamento de movimento ---------- */
+// Segue um pedaço do vídeo (o retângulo que a pessoa desenha) quadro a quadro: compara o modelo do alvo com a
+// imagem (correlação normalizada, primeiro em meia resolução e depois refinando), com previsão pela velocidade,
+// tamanho opcional e modelo que se atualiza devagar. O caminho fica em c.trk = {pts:[[l,u,v,escala,nota]], ...}.
+const TRK={pick:false,drag:null,box:null,run:null,last:''};
+const cvPt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*cv.width,(e.clientY-r.top)/r.height*cv.height]};
+function clipGeo(c,l){const m=mOf(c),W=cv.width,H=cv.height,e=els[c.id];const sw=m?.vw||e?.videoWidth||W,sh=m?.vh||e?.videoHeight||H;const sc=val(c,'scale',l)||1,k=(c.fit==='cover'?Math.max(W/sw,H/sh):Math.min(W/sw,H/sh))*sc;return{cx:W/2+val(c,'x',l)*W/100,cy:H/2+val(c,'y',l)*H/100,dw:sw*k,dh:sh*k,rot:(val(c,'rot',l)||0)*Math.PI/180}}
+const uv2cv=(g,u,v)=>{const ox=(u-.5)*g.dw,oy=(v-.5)*g.dh,co=Math.cos(g.rot),si=Math.sin(g.rot);return[g.cx+ox*co-oy*si,g.cy+ox*si+oy*co]};
+const cv2uv=(g,x,y)=>{const dx=x-g.cx,dy=y-g.cy,co=Math.cos(-g.rot),si=Math.sin(-g.rot);return[(dx*co-dy*si)/g.dw+.5,(dx*si+dy*co)/g.dh+.5]};
+function trkAt(c,l){const P=c.trk?.pts;if(!P||!P.length)return null;if(l<=P[0][0])return P[0];if(l>=P[P.length-1][0])return P[P.length-1];let i=1;while(i<P.length&&P[i][0]<l)i++;const a=P[i-1],b=P[i],f=(l-a[0])/((b[0]-a[0])||1);return[l,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f,a[3]+(b[3]-a[3])*f,Math.min(a[4],b[4])]}
+function trkPickEnd(){const c=byId(sel),d=TRK.drag;TRK.drag=null;TRK.pick=false;cv.classList.remove('trkpick');if(!c)return;
+  const x0=Math.min(d.x0,d.x1),x1=Math.max(d.x0,d.x1),y0=Math.min(d.y0,d.y1),y1=Math.max(d.y0,d.y1);
+  if(x1-x0<8||y1-y0<8){toast('Desenhe um retângulo maior em volta do que quer seguir.');trkOverlay(true);renderProps();return}
+  const l=lt(c),g=clipGeo(c,l),[u0,v0]=cv2uv(g,x0,y0),[u1,v1]=cv2uv(g,x1,y1);
+  TRK.box={id:c.id,l,u:(u0+u1)/2,v:(v0+v1)/2,w:Math.abs(u1-u0),h:Math.abs(v1-v0)};
+  if(TRK.box.u<0||TRK.box.u>1||TRK.box.v<0||TRK.box.v>1){TRK.box=null;toast('O retângulo precisa ficar em cima do vídeo.')}
+  renderProps();trkOverlay(true)}
+// sobreposição: retângulo escolhido, caminho rastreado e o retângulo no tempo atual
+function trkOverlay(force){
+  const o=$('#trkOv'),c=byId(sel);const show=TRK.pick||TRK.drag||TRK.run||(c&&(c.trk||TRK.box?.id===c.id));
+  if(!show){if(o.style.display!=='none'){o.style.display='none'}return}
+  const key=drawN+'|'+sel+'|'+t.toFixed(3)+'|'+JSON.stringify(TRK.drag)+'|'+(TRK.run?TRK.run.i:'');if(!force&&key===TRK.last)return;TRK.last=key;
+  const r=cv.getBoundingClientRect(),vr=$('#view').getBoundingClientRect();o.style.display='block';o.style.left=(r.left-vr.left)+'px';o.style.top=(r.top-vr.top)+'px';o.style.width=r.width+'px';o.style.height=r.height+'px';
+  if(o.width!==cv.width||o.height!==cv.height){o.width=cv.width;o.height=cv.height}
+  const X=o.getContext('2d'),k=cv.width/Math.max(1,r.width);X.clearRect(0,0,o.width,o.height);X.lineWidth=2.5*k;
+  if(TRK.drag){const d=TRK.drag;X.setLineDash([8*k,6*k]);X.strokeStyle='#ffd23f';X.strokeRect(d.x0,d.y0,d.x1-d.x0,d.y1-d.y0);X.setLineDash([]);return}
+  if(!c)return;const l=lt(c);
+  const boxAt=(u,v,w,h,col)=>{const g=clipGeo(c,l),[x,y]=uv2cv(g,u,v),bw=w*g.dw,bh=h*g.dh;X.strokeStyle=col;X.strokeRect(x-bw/2,y-bh/2,bw,bh);X.fillStyle=col;X.beginPath();X.arc(x,y,4*k,0,7);X.fill()};
+  if(c.trk){const P=c.trk.pts;X.strokeStyle='#4c8dffcc';X.beginPath();P.forEach((q,i)=>{const[x,y]=uv2cv(clipGeo(c,q[0]),q[1],q[2]);i?X.lineTo(x,y):X.moveTo(x,y)});X.stroke();
+    const q=trkAt(c,l);if(q&&l>=P[0][0]-.05&&l<=P[P.length-1][0]+.05)boxAt(q[1],q[2],c.trk.w*q[3],c.trk.h*q[3],q[4]<.5?'#ff7a7a':'#3ccf7a')}
+  else if(TRK.box?.id===c.id){const b=TRK.box;boxAt(b.u,b.v,b.w,b.h,'#ffd23f')}
+}
+function trkPanel(c){
+  const R2=TRK.run&&TRK.run.c===c,tr=c.trk,bx=TRK.box?.id===c.id?TRK.box:null;let h='';
+  if(R2)h=`<canvas class="trkp" id="trkPv" width="320" height="180"></canvas><div class="bar" style="margin-top:8px"><i id="trkBar" style="width:${Math.round(TRK.run.p*100)}%"></i></div><p class="note" id="trkMsg">Rastreando…</p><div class="tgl"><button data-trk="stop">Parar</button></div>`;
+  else if(tr){const P=tr.pts,lost=tr.lost!=null;const cand=clips.filter(o=>o!==c&&(o.kind==='text'||o.kind==='shape'||o.kind==='image'||(o.kind==='video'&&o.track!==mainIdx()))&&o.start<c.start+P[P.length-1][0]&&o.start+o.dur>c.start+P[0][0]);
+    h=`<p class="note" style="margin:0">Rastreado de ${P[0][0].toFixed(1).replace('.',',')}s a ${P[P.length-1][0].toFixed(1).replace('.',',')}s${lost?` <b style="color:#ff9b6b">(perdi o alvo em ${tr.lost.toFixed(1).replace('.',',')}s)</b>`:''}. A linha azul é o caminho.</p>
+    <div class="rw w" style="margin-top:8px"><span>Grudar</span><select id="trkTo">${cand.length?cand.map(o=>`<option value="${o.id}">${esc(o.kind==='text'?o.text.split('\n')[0].slice(0,24)||'Texto':o.name||o.kind)}</option>`).join(''):'<option value="">nenhum clipe por cima neste trecho</option>'}</select></div>
+    <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:6px"><input type="checkbox" id="trkSc" ${tr.sc?'checked':''} ${tr.sc?'':'disabled'}> Acompanhar o tamanho também</label>
+    <div class="tgl" style="margin-top:6px"><button data-trk="stick" ${cand.length?'':'disabled'}>Grudar</button><button data-trk="newtxt">+ Texto grudado</button><button data-trk="newemo">+ Emoji grudado</button></div>
+    <div class="tgl"><button data-trk="redo">Refazer</button><button data-trk="del">Apagar caminho</button></div>`}
+  else h=`<p class="note" style="margin:0">${bx?'Alvo escolhido (o retângulo amarelo). Agora é só rastrear.':'Faz um texto, emoji ou foto seguir algo que se mexe no vídeo. Pare o cursor num quadro em que o alvo aparece bem e clique em <b>Escolher o alvo</b>.'}</p>
+    <div class="tgl" style="margin-top:8px"><button data-trk="pick" class="${TRK.pick?'on':''}">${TRK.pick?'Desenhe na tela…':bx?'Escolher de novo':'Escolher o alvo'}</button>${bx?'<button data-trk="go" class="pri">Rastrear</button>':''}</div>
+    ${bx?`<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:6px"><input type="checkbox" id="trkS" ${localStorage['recorte:trkS']==='1'?'checked':''}> Seguir o tamanho (quando chega perto ou se afasta)</label>
+    <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="trkB" ${localStorage['recorte:trkB']!=='0'?'checked':''}> Rastrear pra trás também (do cursor até o começo)</label>`:''}`;
+  return G2('trk','Rastreamento de movimento',h);
+}
+function trkAction(c,a,b){
+  if(a==='pick'){TRK.pick=!TRK.pick;cv.classList.toggle('trkpick',TRK.pick);pause();if(TRK.pick)toast('Desenhe um retângulo em volta do que quer seguir',3000);renderProps();trkOverlay(true)}
+  else if(a==='go'){const sc=$('#trkS')?.checked,bk=$('#trkB')?.checked;try{localStorage['recorte:trkS']=sc?'1':'0';localStorage['recorte:trkB']=bk?'1':'0'}catch(e){}trkRun(c,TRK.box,{sc,back:bk})}
+  else if(a==='stop'){if(TRK.run)TRK.run.cancel=true}
+  else if(a==='redo'){const s0=snap();delete c.trk;push(s0);TRK.pick=true;cv.classList.add('trkpick');renderProps();trkOverlay(true)}
+  else if(a==='del'){const s0=snap();delete c.trk;TRK.box=null;push(s0);renderProps();trkOverlay(true)}
+  else if(a==='stick'){const o=byId($('#trkTo').value);if(o)trkStick(c,o,$('#trkSc')?.checked)}
+  else if(a==='newtxt'||a==='newemo'){const P=c.trk.pts,s0=snap(),o=mk(a==='newemo'?'text':'text',{text:a==='newemo'?'⭐':'Seu texto',size:a==='newemo'?14:7});o.start=+(c.start+P[0][0]).toFixed(3);o.dur=+Math.max(.2,P[P.length-1][0]-P[0][0]).toFixed(3);o.track=free('text',o.start,o.start+o.dur);clips.push(o);
+    const q=trkAt(c,clamp(lt(c),P[0][0],P[P.length-1][0])),g=clipGeo(c,q[0]),[x,y]=uv2cv(g,q[1],q[2]);o.x=(x-cv.width/2)/cv.width*100;o.y=(y-cv.height/2)/cv.height*100-(a==='newemo'?0:c.trk.h*g.dh/cv.height*100*.75);
+    trkStick(c,o,false,s0);sel=o.id;all();toast(a==='newemo'?'Emoji grudado! Duplo clique nele pra trocar.':'Texto grudado! Duplo clique nele pra editar.',3500)}
+}
+// cola o clipe "o" no caminho de "c": mantém a distância que ele já tinha do alvo
+function trkStick(c,o,withScale,s0){
+  s0=s0||snap();const P=c.trk.pts,W=cv.width,H=cv.height;
+  const gt=clamp(t,o.start,o.start+o.dur),lr=clamp(gt-c.start,P[0][0],P[P.length-1][0]),q0=trkAt(c,lr),[x0,y0]=uv2cv(clipGeo(c,q0[0]),q0[1],q0[2]);
+  const lo=clamp(c.start+q0[0]-o.start,0,o.dur),ox=W/2+val(o,'x',lo)*W/100-x0,oy=H/2+val(o,'y',lo)*H/100-y0,s1=val(o,'scale',lo)||1;
+  const xs=[],ys=[],ss=[];
+  for(const q of P){const l2=+(c.start+q[0]-o.start).toFixed(3);if(l2<-.001||l2>o.dur+.001)continue;const[x,y]=uv2cv(clipGeo(c,q[0]),q[1],q[2]);
+    xs.push([l2,+((x+ox-W/2)/W*100).toFixed(2)]);ys.push([l2,+((y+oy-H/2)/H*100).toFixed(2)]);if(withScale)ss.push([l2,+(s1*q[3]/q0[3]).toFixed(3)])}
+  if(xs.length<2){toast('Esse clipe não passa pelo trecho rastreado.');return}
+  o.kf=o.kf||{};const lin=a=>simplify(a,.12).map(p=>[p[0],p[1],'lin']);o.kf.x=lin(xs);o.kf.y=lin(ys);if(withScale)o.kf.scale=simplify(ss,.004).map(p=>[p[0],p[1],'lin']);
+  push(s0);dirty();all();toast(`Grudado! ${o.kf.x.length} keyframes de posição.`,3000);
+}
+async function trkRun(c,box,opt){
+  const m=mOf(c);if(!m||m.missing){toast('O vídeo original não está disponível.');return}pause();
+  const run=TRK.run={c,p:0,i:0,cancel:false};renderProps();
+  const v=document.createElement('video');v.muted=true;v.preload='auto';v.src=aurl(m);await new Promise(r=>{v.addEventListener('loadeddata',r,{once:true});setTimeout(r,8000)});
+  const W0=v.videoWidth,H0=v.videoHeight;if(!W0){TRK.run=null;toast('Não consegui ler o vídeo.');renderProps();return}
+  const ka=Math.min(1,640/Math.max(W0,H0)),aw=Math.round(W0*ka),ah=Math.round(H0*ka);
+  const cvA=document.createElement('canvas');cvA.width=aw;cvA.height=ah;const A=cvA.getContext('2d',{willReadFrequently:true});
+  const gray=()=>{const d=A.getImageData(0,0,aw,ah).data,g=new Float32Array(aw*ah);for(let i=0,j=0;i<g.length;i++,j+=4)g[i]=d[j]*.299+d[j+1]*.587+d[j+2]*.114;return g};
+  const half=(g,w,h)=>{const w2=w>>1,h2=h>>1,o=new Float32Array(w2*h2);for(let y=0;y<h2;y++)for(let x=0;x<w2;x++){const i=2*y*w+2*x;o[y*w2+x]=(g[i]+g[i+1]+g[i+w]+g[i+w+1])*.25}return o};
+  const patch=(g,w,h,cx,cy,pw,ph)=>{const o=new Float32Array(pw*ph);for(let j=0;j<ph;j++){const y=clamp(cy-ph/2+j,0,h-1.001),y0=y|0,fy=y-y0;for(let i=0;i<pw;i++){const x=clamp(cx-pw/2+i,0,w-1.001),x0=x|0,fx=x-x0,k=y0*w+x0;o[j*pw+i]=(g[k]*(1-fx)+g[k+1]*fx)*(1-fy)+(g[k+w]*(1-fx)+g[k+w+1]*fx)*fy}}return o};
+  const stats=T=>{let s=0,s2=0;for(const a of T){s+=a;s2+=a*a}const n=T.length,mu=s/n;return[mu,Math.sqrt(Math.max(1e-6,s2/n-mu*mu))]};
+  const ncc=(I,w,T,tw,th,tm,ts,x,y)=>{let s=0,s2=0,st=0;for(let j=0;j<th;j++){const r=(y+j)*w+x,rt=j*tw;for(let i=0;i<tw;i++){const a=I[r+i];s+=a;s2+=a*a;st+=a*T[rt+i]}}const n=tw*th,mu=s/n,va=s2/n-mu*mu;return va<1e-3?-1:(st/n-mu*tm)/(Math.sqrt(va)*ts)};
+  // procura o modelo T (tw×th, centro) perto de (px,py) numa imagem g (w×h); devolve centro e nota
+  const search=(g,w,h,T,tw,th,px,py,R)=>{const[tm,ts]=stats(T);let best=-2,bx=px,by=py;const x0=Math.max(0,Math.round(px-tw/2-R)),x1=Math.min(w-tw,Math.round(px-tw/2+R)),y0=Math.max(0,Math.round(py-th/2-R)),y1=Math.min(h-th,Math.round(py-th/2+R));
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const sc=ncc(g,w,T,tw,th,tm,ts,x,y);if(sc>best){best=sc;bx=x;by=y}}return{x:bx+tw/2,y:by+th/2,sc:best,tl:[bx,by]}};
+  const step=1/24,l0=box.l,ends=opt.back?[[l0,c.dur,1],[l0,0,-1]]:[[l0,c.dur,1]];let total=0;for(const[a,b]of ends)total+=Math.abs(b-a)/step;
+  const out=new Map(),pv=()=>document.getElementById('trkPv');let lostAt=null,done=0;
+  const grab=async l=>{await seekEl(v,clamp(src(c,l),0,(m.dur||1e9)-.04));A.drawImage(v,0,0,aw,ah);return gray()};
+  let g0=await grab(l0);
+  const bw0=Math.max(12,Math.round(box.w*aw)),bh0=Math.max(12,Math.round(box.h*ah)),cx0=box.u*aw,cy0=box.v*ah;
+  const REF=patch(g0,aw,ah,cx0,cy0,bw0,bh0);
+  for(const[from,to,dir]of ends){
+    let T=REF.slice(),cx=cx0,cy=cy0,vx=0,vy=0,s=1,miss=0;
+    if(dir===1)out.set(+from.toFixed(3),[+from.toFixed(3),box.u,box.v,1,1]);
+    for(let l=from+dir*step;dir>0?l<=to+1e-6:l>=to-1e-6;l+=dir*step){
+      if(run.cancel)break;const g=await grab(l);
+      const tw=Math.max(8,Math.round(bw0*s)),th=Math.max(8,Math.round(bh0*s)),Rf=Math.max(12,Math.max(tw,th)*(miss?1.6:.8));
+      // meia resolução primeiro, depois refina na resolução da análise
+      const gh=half(g,aw,ah);
+      const Tt=T.length===tw*th?T:(()=>{const o=new Float32Array(tw*th);for(let j=0;j<th;j++)for(let i=0;i<tw;i++){const x=i*bw0/tw,y=j*bh0/th,x0=Math.min(bw0-2,x|0),y0=Math.min(bh0-2,y|0),fx=x-x0,fy=y-y0,k=y0*bw0+x0;o[j*tw+i]=(REF[k]*(1-fx)+REF[k+1]*fx)*(1-fy)+(REF[k+bw0]*(1-fx)+REF[k+bw0+1]*fx)*fy}return o})();
+      const Th=half(Tt,tw,th),r1=search(gh,aw>>1,ah>>1,Th,tw>>1,th>>1,(cx+vx)/2,(cy+vy)/2,Rf/2);
+      let r=search(g,aw,ah,Tt,tw,th,r1.x*2,r1.y*2,3);
+      // sub-pixel: parábola nas notas vizinhas do melhor ponto
+      {const[tm,ts]=stats(Tt),[bx,by]=r.tl,f=(x,y)=>x<0||y<0||x>aw-tw||y>ah-th?r.sc:ncc(g,aw,Tt,tw,th,tm,ts,x,y);
+        const l1=f(bx-1,by),r2=f(bx+1,by),u1=f(bx,by-1),d1=f(bx,by+1),dx=l1-2*r.sc+r2,dy=u1-2*r.sc+d1;
+        if(dx<0)r.x+=clamp((l1-r2)/(2*dx),-.5,.5);if(dy<0)r.y+=clamp((u1-d1)/(2*dy),-.5,.5)}
+      if(opt.sc)for(const f of[.95,1.05]){const ns=clamp(s*f,.25,4),w2=Math.max(8,Math.round(bw0*ns)),h2=Math.max(8,Math.round(bh0*ns));
+        // modelo redimensionado a partir do original
+        const rs=search(g,aw,ah,(()=>{const o=new Float32Array(w2*h2);for(let j=0;j<h2;j++)for(let i=0;i<w2;i++){const x=i*bw0/w2,y=j*bh0/h2,x0=Math.min(bw0-2,x|0),y0=Math.min(bh0-2,y|0),fx=x-x0,fy=y-y0,k=y0*bw0+x0;o[j*w2+i]=(REF[k]*(1-fx)+REF[k+1]*fx)*(1-fy)+(REF[k+bw0]*(1-fx)+REF[k+bw0+1]*fx)*fy}return o})(),w2,h2,r.x,r.y,2);
+        if(rs.sc>r.sc+.01){r=rs;s=ns}}
+      if(r.sc<.45){miss++;if(miss>6){lostAt=lostAt==null?l:(dir>0?Math.min(lostAt,l):lostAt);break}cx+=vx;cy+=vy}
+      else{miss=0;vx=(r.x-cx)*.7+vx*.3;vy=(r.y-cy)*.7+vy*.3;cx=r.x;cy=r.y;
+        // o modelo vai se adaptando devagar (luz e ângulo mudam), sem perder o original de vista
+        if(r.sc>.75){const tw2=Math.max(8,Math.round(bw0*s)),th2=Math.max(8,Math.round(bh0*s)),cur=patch(g,aw,ah,cx,cy,tw2,th2);if(T.length!==cur.length)T=cur;else for(let i=0;i<T.length;i++)T[i]=T[i]*.88+cur[i]*.12}
+        out.set(+l.toFixed(3),[+l.toFixed(3),+(cx/aw).toFixed(5),+(cy/ah).toFixed(5),+s.toFixed(4),+r.sc.toFixed(3)])}
+      done++;run.p=Math.min(1,done/total);run.i=done;
+      const bar=document.getElementById('trkBar');if(bar)bar.style.width=(run.p*100).toFixed(1)+'%';const msg=document.getElementById('trkMsg');if(msg)msg.textContent=`Rastreando… ${l.toFixed(1).replace('.',',')}s · ${Math.round(run.p*100)}%${miss?' · procurando o alvo':''}`;
+      const P=pv();if(P){const X=P.getContext('2d');X.drawImage(v,0,0,P.width,P.height);const k=P.width/aw,tw3=bw0*s,th3=bh0*s;X.strokeStyle=miss?'#ff7a7a':'#3ccf7a';X.lineWidth=2;X.strokeRect((cx-tw3/2)*k,(cy-th3/2)*k,tw3*k,th3*k)}
+      if(done%6===0)await new Promise(r=>setTimeout(r,0));
+    }
+    if(run.cancel)break;
+  }
+  v.removeAttribute('src');v.load();TRK.run=null;
+  const pts=[...out.values()].sort((a,b)=>a[0]-b[0]);
+  if(pts.length<2){toast('Não consegui seguir esse alvo. Tente um retângulo com mais detalhe (bordas, texto, contraste).',4500);renderProps();trkOverlay(true);return}
+  // suaviza um pouco o tremido
+  const su=smoothPath(pts.map(q=>q[1]),.6,0),sv=smoothPath(pts.map(q=>q[2]),.6,0);pts.forEach((q,i)=>{q[1]=+su[i].toFixed(5);q[2]=+sv[i].toFixed(5)});
+  const s0=snap();c.trk={pts,w:box.w,h:box.h,sc:!!opt.sc,lost:lostAt!=null?+lostAt.toFixed(2):null};TRK.box=null;push(s0);dirty();
+  toast(run.cancel?'Rastreamento parado. O caminho até aqui foi guardado.':lostAt!=null?`Perdi o alvo em ${lostAt.toFixed(1).replace('.',',')}s, mas guardei o caminho até ali.`:'Pronto! Agora escolha o que vai grudar no caminho.',4000);
+  renderProps();trkOverlay(true);
 }
 
 /* ---------- músicas e efeitos sonoros (gerados por código, livres) ---------- */

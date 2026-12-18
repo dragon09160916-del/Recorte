@@ -61,6 +61,15 @@ window.AJUDA = [
 </ol>
 <p class="tip">Dá pra arrastar o texto ou a foto direto na tela de preview. Os trechos sem curva própria usam o botão Suave/Linear do clipe.</p>` },
 
+  { id: 'rastreio', cat: 'Edição', t: 'Rastreamento de movimento (grudar em algo que se mexe)', b: `
+<ol>
+<li>Selecione o vídeo e pare o cursor num quadro em que o alvo aparece bem (um rosto, uma bola, uma placa).</li>
+<li>Em <b>Rastreamento de movimento</b>, clique em <b>Escolher o alvo</b> e desenhe um retângulo em volta dele, na tela.</li>
+<li>Clique em <b>Rastrear</b>. Marque <b>Seguir o tamanho</b> se ele chega perto ou se afasta, e <b>pra trás também</b> pra cobrir o começo do clipe.</li>
+<li>Pronto: aparece a linha azul do caminho. Use <b>+ Texto grudado</b>, <b>+ Emoji grudado</b>, ou escolha um clipe que já está por cima e clique em <b>Grudar</b>.</li>
+</ol>
+<p class="tip">O clipe grudado mantém a distância que tinha do alvo e ganha keyframes de posição (dá pra ajustar depois). Funciona melhor com alvos com detalhe e contraste; se perder o alvo, o Recorte guarda o caminho até ali.</p>` },
+
   { id: 'transicoes', cat: 'Edição', t: 'Transições e fade', b: `
 <ul>
 <li>Encoste um clipe no fim de outro, na mesma trilha. Depois, em <b>Transição de entrada</b>, escolha o efeito e a duração.</li>

@@ -86,6 +86,10 @@ Chroma key, LUTs, filtros e ajustes de cor rodam na placa de vídeo, em resoluç
 
 Na hora de exportar, escolha onde o vídeo vai: **YouTube**, **YouTube 4K**, **Shorts**, **Reels/TikTok**, **Instagram feed**, **WhatsApp**, **Discord** ou **Personalizado**. O Recorte acerta formato, resolução e qualidade, avisa se o formato do projeto não bate (com botão pra mudar ou reenquadrar) e, no WhatsApp e no Discord, calcula a qualidade pra caber no limite de tamanho. A exportação usa a **placa de vídeo** quando tem (NVIDIA NVENC, Intel Quick Sync ou AMD AMF), que é bem mais rápida, e volta pro processador sozinha se a placa falhar.
 
+## Rastreamento de movimento
+
+Selecione um vídeo, desenhe um retângulo em volta do que quer seguir e clique em **Rastrear**: o Recorte segue o alvo quadro a quadro (posição e, se quiser, tamanho). Depois é só usar **+ Texto grudado**, **+ Emoji grudado** ou **Grudar** um clipe que já está por cima: ele acompanha o caminho e continua editável.
+
 ## Editor de curvas
 
 Em **Posição e keyframes**, o botão **Editor de curvas** mostra o gráfico de cada animação e deixa escolher como cada trecho acelera: Linear, Suave, Acelerar, Desacelerar, Bem suave, Passar e voltar, Quicar, Elástico, Segurar ou uma curva sua, arrastando as alças. Dá pra arrastar os pontos no gráfico pra mudar o valor e o momento.
