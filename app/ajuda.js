@@ -96,6 +96,15 @@ window.AJUDA = [
 </ul>
 <p class="tip">Tudo isso roda na placa de vídeo, em resolução cheia.</p>` },
 
+  { id: 'escopos', cat: 'Cor e efeitos', t: 'Escopos de cor', b: `
+<ul>
+<li>O botão <b>Escopos</b> (perto do play) abre um painel sobre o preview. Arraste pela barra de cima pra mudar de lugar.</li>
+<li><b>Forma de onda:</b> o brilho da imagem, da esquerda pra direita. 0 é preto, 100 é branco; o que encosta nos limites perde detalhe.</li>
+<li><b>Parade:</b> a mesma coisa separada em vermelho, verde e azul. Bom pra achar uma cor dominando (um branco que puxa pro azul, por exemplo).</li>
+<li><b>Vetorscópio:</b> a cor e a saturação. Quanto mais longe do centro, mais saturado. A linha tracejada é a da <b>pele</b>: rostos ficam naturais perto dela.</li>
+<li><b>Histograma:</b> quanto da imagem está em cada brilho. Avisa quando tem branco ou preto estourado.</li>
+</ul>` },
+
   { id: 'chroma', cat: 'Cor e efeitos', t: 'Chroma key (fundo verde)', b: `
 <ol>
 <li>Ponha o vídeo com fundo verde numa trilha <b>acima</b> do fundo novo.</li>
@@ -131,6 +140,14 @@ window.AJUDA = [
 <li><b>Separar áudio</b> põe o som do vídeo numa trilha própria (dá pra juntar de volta).</li>
 <li>Clique no nome de uma trilha pra abrir o <b>mixer</b> com o volume de cada uma.</li>
 <li><b>Batidas</b> marca as batidas da música na timeline, pra cortar no ritmo com o Ímã.</li>
+</ul>` },
+
+  { id: 'mixer', cat: 'Áudio', t: 'Mixer e medidores de volume', b: `
+<ul>
+<li>O medidor perto do play mostra o volume geral (L e R). Clique nele, ou em <b>Mixer</b>, pra abrir o Mixer.</li>
+<li>No Mixer, cada trilha tem um fader (volume), <b>M</b> (mudo) e <b>S</b> (solo: só ela toca no preview), além do medidor.</li>
+<li>Cores: verde é seguro, amarelo é alto e vermelho estoura (o som distorce). Se acender <b>ESTOUROU</b>, abaixe o volume.</li>
+<li><b>LUFS</b> é o volume que a gente sente. YouTube e Spotify nivelam perto de <b>−14 LUFS</b>: acima disso eles abaixam o seu vídeo, e bem abaixo ele fica baixinho perto dos outros.</li>
 </ul>` },
 
   { id: 'voz', cat: 'Áudio', t: 'Efeitos de voz e equalizador', b: `
