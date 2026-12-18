@@ -23,6 +23,11 @@ contextBridge.exposeInMainWorld('native', {
   onProxyProgress: cb => ipcRenderer.on('proxy-progress', (_e, id, p) => cb(id, p)),
   // projeto aberto com dois cliques no Windows
   appVersion: () => ipcRenderer.invoke('app-version'),
+  // atualização automática
+  updCheck: () => ipcRenderer.invoke('upd-check'),
+  updDownload: () => ipcRenderer.invoke('upd-download'),
+  updInstall: () => ipcRenderer.invoke('upd-install'),
+  onUpd: cb => ipcRenderer.on('upd', (_e, ev, d) => cb(ev, d)),
   takeOpenFile: () => ipcRenderer.invoke('take-open-file'),
   onOpenFile: cb => ipcRenderer.on('open-file', (_e, p) => cb(p))
 });

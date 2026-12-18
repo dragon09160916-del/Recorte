@@ -108,6 +108,18 @@ Dê dois cliques em **gerar-instalador.bat** (ou rode `npm.cmd run dist`). Na pr
 
 Como o app não tem certificado de assinatura (é pago), o Windows pode mostrar "O Windows protegeu o computador". É só clicar em **Mais informações** e depois em **Executar assim mesmo**.
 
+## Atualização automática e como publicar uma versão nova
+
+O Recorte instalado procura versão nova sozinho (na aba **Releases** deste repositório) e mostra um aviso com **Baixar** e **Reiniciar e atualizar**. Em **Sobre o Recorte** tem o botão **Procurar agora**.
+
+Pra publicar uma versão:
+1. Faça **Commit + Push** das mudanças.
+2. Dê dois cliques em **publicar-versao.bat** e digite o número novo (ex.: `0.3.0`). Ele gera o instalador e abre a página de release do GitHub já preenchida.
+3. Arraste os 3 arquivos da pasta `dist` (`Recorte-Instalador-X.exe`, `Recorte-Instalador-X.exe.blockmap` e `latest.yml`), escreva o que mudou e clique em **Publish release**.
+4. Faça Commit + Push do `package.json` com a versão nova.
+
+Quem tem uma versão anterior à 0.3.0 precisa instalar a 0.3.0 na mão uma vez; dali em diante, atualiza sozinho.
+
 ## Licença e créditos
 
 O Recorte é **software livre**, sob a licença [GPL-3.0-or-later](LICENSE): qualquer um pode usar, estudar, modificar e compartilhar. Quem distribuir uma versão modificada precisa manter a mesma licença e abrir o código. A GPL vem do FFmpeg, que vai junto no instalador.

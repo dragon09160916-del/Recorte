@@ -6,9 +6,10 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win --x64"
+    "dist": "electron-builder --win --x64 --publish never"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "ffmpeg-static": "^5.3.0"
   },
   "devDependencies": {
@@ -71,7 +72,15 @@
     "linux": {
       "target": "dir",
       "icon": "build/icon.png"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "dragon09160916-del",
+        "repo": "recorde",
+        "releaseType": "release"
+      }
+    ]
   },
   "author": "Recorte",
   "license": "GPL-3.0-or-later"

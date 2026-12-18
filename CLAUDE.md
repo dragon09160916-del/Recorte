@@ -96,6 +96,12 @@ Editor de vídeo em Electron. O dono do projeto fala português; responda e escr
 - `two`: no shader do warp, `Fx` espelha o u quando a face está de costas (`M[10]<0`), então texto/elemento ficam legíveis no giro. Fotos e vídeos continuam espelhados de costas.
 - A seção "Rotação 3D" (`r3mG()` dentro do `renderProps`) aparece pra vídeo, foto, texto e elemento; os presets (`data-r3p`) são os mesmos.
 
+## Atualização automática
+- `electron-updater` (dependência; vai no app). main.js: `getUpdater()` com `autoDownload=false`, `autoInstallOnAppQuit=true` e `setFeedURL` fixo (github dragon09160916-del/recorde, release) — não depende do app-update.yml. Só ativo com `app.isPackaged` no Windows, ou com `RECORTE_UPDATE_TEST=1` (testes; usa `forceDevUpdateConfig`). IPC `upd-check` / `upd-download` / `upd-install` (quitAndInstall) e eventos `upd` (available/none/progress/ready/error).
+- Renderer: `UPD` + `updBar()` (aviso fixo no canto: Baixar / O que mudou? / Depois; progresso; Reiniciar e atualizar com `saveNow()` antes). "Depois" grava `recorte:updSkip` (não insiste naquela versão, só em versões mais novas). Busca sozinho 8 s depois de abrir se `recorte:updAuto` não for '0'. Botão "Procurar agora" na tela Sobre. `updErr` traduz os erros comuns.
+- Publicar: `publicar-versao.bat` (npm version, build, abre dist e `releases/new?tag=vX`). Na release vão o .exe, o .exe.blockmap e o latest.yml. `npm run dist` usa `--publish never` (nada sobe sozinho).
+- Testado: busca real no GitHub (respondeu "sem versões publicadas" antes da primeira release) e o aviso com eventos simulados.
+
 ## Licença, créditos e "Sobre"
 - Licença GPL-3.0-or-later (obrigatória: o FFmpeg do ffmpeg-static é GPL-3.0). Texto em `LICENSE` (raiz), `build/license.txt` (página de licença do instalador, `nsis.license`) e `app/LICENSE.txt` (visto offline na tela Sobre). `package.json` tem `"license"` e inclui LICENSE e CREDITOS.md nos `files`.
 - Créditos em `app/creditos.js` (`window.RECORTE_INFO`: autor, repo, licença, lista `creditos` com g/n/v/l/u/o). O `CREDITOS.md` da raiz é gerado a partir dela (script node no histórico; ao adicionar uma biblioteca, edite creditos.js e gere de novo).

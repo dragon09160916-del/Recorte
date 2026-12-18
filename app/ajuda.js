@@ -168,6 +168,14 @@ window.AJUDA = [
 <li>O botão <b>Prévia leve</b> (barra da timeline) liga e desliga, cria a cópia de todos os vídeos e mostra o espaço usado. O <b>⚡</b> no vídeo cria a cópia de um só.</li>
 </ul>`, go: ['Abrir Prévia leve', 'px'] },
 
+  { id: 'atualizar', cat: 'Exportar e desempenho', t: 'Atualizações', b: `
+<ul>
+<li>O Recorte instalado procura versão nova sozinho quando abre. Se tiver, aparece um aviso no canto: <b>Baixar</b>, <b>O que mudou?</b> ou <b>Depois</b>.</li>
+<li>Ele baixa só o que mudou. Quando terminar, clique em <b>Reiniciar e atualizar</b>: o projeto é salvo antes. Se preferir, a atualização instala sozinha quando você fechar o Recorte.</li>
+<li>Em <b>Sobre o Recorte</b> (clique no logo): <b>Procurar agora</b> e a opção de desligar a busca automática.</li>
+</ul>
+<p class="tip">As versões vêm da aba Releases do repositório do Recorte no GitHub.</p>` },
+
   { id: 'atalhos', cat: 'Exportar e desempenho', t: 'Atalhos do teclado', b: `
 <div class="keys">
 <kbd>Espaço</kbd><span>Play / pausa</span>

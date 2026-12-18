@@ -10,6 +10,7 @@ Ele usa estes projetos de terceiros (obrigado a todos!):
 |---|---|---|
 | [Electron](https://www.electronjs.org) 45 | MIT | Transforma o editor num programa de Windows. |
 | [FFmpeg](https://ffmpeg.org) | GPL-3.0 | Grava o MP4 na exportação e cria as prévias leves (vem pelo pacote ffmpeg-static 5.3). É por causa dele que o Recorte também é GPL-3.0. |
+| [electron-updater](https://www.electron.build/auto-update) 6.8 | MIT | Atualização automática pelas Releases do GitHub. |
 | [electron-builder](https://www.electron.build) 26 | MIT | Monta o instalador .exe (só na hora de gerar, não vai junto no app). |
 
 ## Inteligência artificial

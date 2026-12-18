@@ -95,6 +95,37 @@ app.on('second-instance', (_e, argv) => {
   if (win) { if (win.isMinimized()) win.restore(); win.focus(); if (fp) win.webContents.send('open-file', fp); }
 });
 ipcMain.handle('app-version', () => app.getVersion());
+
+/* ---------- atualização automática (GitHub Releases) ---------- */
+// Só no Recorte instalado (no "npm start" não faz sentido atualizar). Procura a release mais nova em
+// github.com/dragon09160916-del/recorde, baixa só o que mudou (blockmap) e instala ao reiniciar.
+let updater = null;
+const updTest = !!process.env.RECORTE_UPDATE_TEST; // usado só nos testes
+const canUpdate = () => (app.isPackaged && process.platform === 'win32') || updTest;
+function getUpdater() {
+  if (updater !== null) return updater;
+  try { updater = require('electron-updater').autoUpdater; } catch { updater = false; return false; }
+  updater.autoDownload = false; updater.autoInstallOnAppQuit = true; updater.logger = null;
+  // o endereço vai fixo aqui (além do app-update.yml que o instalador grava), pra não depender daquele arquivo
+  if (updTest) updater.forceDevUpdateConfig = true;
+  updater.setFeedURL({ provider: 'github', owner: 'dragon09160916-del', repo: 'recorde', releaseType: 'release' });
+  const send = (ev, d) => { try { if (win && !win.isDestroyed()) win.webContents.send('upd', ev, d || {}); } catch {} };
+  const notes = n => typeof n === 'string' ? n : Array.isArray(n) ? n.map(x => x.note || '').join('\n') : '';
+  updater.on('update-available', i => send('available', { version: i.version, notes: notes(i.releaseNotes) }));
+  updater.on('update-not-available', i => send('none', { version: i.version }));
+  updater.on('download-progress', p => send('progress', { p: (p.percent || 0) / 100 }));
+  updater.on('update-downloaded', i => send('ready', { version: i.version }));
+  updater.on('error', er => send('error', { msg: String((er && er.message) || er).split('\n')[0] }));
+  return updater;
+}
+ipcMain.handle('upd-check', async () => {
+  if (!canUpdate()) return { ok: false, err: 'dev' };
+  const u = getUpdater(); if (!u) return { ok: false, err: 'O módulo de atualização não está instalado.' };
+  try { const r = await u.checkForUpdates(); return { ok: true, version: r && r.updateInfo ? r.updateInfo.version : null, current: app.getVersion() }; }
+  catch (er) { return { ok: false, err: String(er.message || er).split('\n')[0] }; }
+});
+ipcMain.handle('upd-download', async () => { const u = getUpdater(); if (!u) return false; try { await u.downloadUpdate(); return true; } catch { return false; } });
+ipcMain.handle('upd-install', () => { const u = getUpdater(); if (u) setImmediate(() => u.quitAndInstall(false, true)); return true; });
 ipcMain.handle('take-open-file', () => { const p = pendingOpen; pendingOpen = null; return p; });
 
 app.whenReady().then(() => {

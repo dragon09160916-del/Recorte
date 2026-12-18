@@ -9,6 +9,7 @@ window.RECORTE_INFO = {
 
     { g: 'Base do app', n: 'Electron', v: '45', l: 'MIT', u: 'https://www.electronjs.org', o: 'Transforma o editor num programa de Windows.' },
     { g: 'Base do app', n: 'FFmpeg', l: 'GPL-3.0', u: 'https://ffmpeg.org', o: 'Grava o MP4 na exportação e cria as prévias leves (vem pelo pacote ffmpeg-static 5.3). É por causa dele que o Recorte também é GPL-3.0.' },
+    { g: 'Base do app', n: 'electron-updater', v: '6.8', l: 'MIT', u: 'https://www.electron.build/auto-update', o: 'Atualização automática pelas Releases do GitHub.' },
     { g: 'Base do app', n: 'electron-builder', v: '26', l: 'MIT', u: 'https://www.electron.build', o: 'Monta o instalador .exe (só na hora de gerar, não vai junto no app).' },
 
     { g: 'Inteligência artificial', n: 'Transformers.js (Hugging Face)', v: '4.3.2', l: 'Apache-2.0', u: 'https://github.com/huggingface/transformers.js', o: 'Roda os modelos de IA dentro do próprio PC.' },

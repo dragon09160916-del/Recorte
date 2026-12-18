@@ -87,6 +87,7 @@ header select{background:var(--pn2);border:1px solid var(--ln);border-radius:9px
   <div class="view" id="view"><canvas id="cv" width="1280" height="720" aria-label="Pré-visualização"></canvas>
     <textarea class="ted" id="ted" aria-label="Editar texto na tela"></textarea>
     <div class="toast" id="toast"></div>
+    <div id="updBar" role="status"></div>
     <div class="live" id="live"><div><span id="liveN">Próxima legenda</span><b id="liveT"></b></div><button class="pri" id="liveMark">Marcar (Enter)</button><button id="liveStop">Parar</button></div>
   </div>
   <div class="trans">
@@ -287,6 +288,9 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:5px;padding:1
 .grp summary .hq{margin-left:auto;width:20px;height:20px;min-height:20px;padding:0;border-radius:50%;font:700 11px/1 Manrope,sans-serif;color:var(--mu);background:transparent;border:1px solid var(--ln)}
 .grp summary .hq:hover{color:#fff;border-color:var(--ac)}
 .box.wide{width:min(860px,100%)}
+#updBar{position:fixed;right:16px;bottom:16px;z-index:60;display:none;gap:10px;align-items:center;flex-wrap:wrap;max-width:min(460px,calc(100% - 32px));background:var(--pn);border:1px solid var(--ac);border-radius:14px;padding:12px 14px;box-shadow:0 12px 40px #0008}
+#updBar.on{display:flex}#updBar p{margin:0;flex:1 1 200px;font-size:13px;color:var(--tx,#fff)}#updBar p small{display:block;color:var(--mu);margin-top:2px}
+#updBar .bar{flex:1 1 100%;height:6px;border-radius:3px;background:var(--pn2);overflow:hidden}#updBar .bar i{display:block;height:100%;background:var(--ac);width:0}
 .about{display:grid;gap:14px;max-height:min(66vh,620px);overflow-y:auto;padding-right:4px}
 .about .hd{display:flex;gap:14px;align-items:center}.about .hd img{width:64px;height:64px;border-radius:16px}
 .about .hd h3{font:800 22px/1.1 Manrope,sans-serif;margin:0;color:#fff}.about .hd p{margin:4px 0 0;color:var(--mu);font-size:13px}
@@ -1807,11 +1811,53 @@ async function aboutModal(lic){
   box.innerHTML=`<h2>Sobre o Recorte</h2><div class="about">
   <div class="hd"><img src="./icon.png" alt=""><div><h3>Recorte${v?` <small style="font-size:14px;color:var(--mu);font-weight:600">v${esc(v)}</small>`:''}</h3><p>Editor de vídeo livre: a qualidade de um editor profissional com a facilidade de um app.</p><p>Feito por <b style="color:#fff">${esc(I.autor)}</b>, programado junto com o <b style="color:#fff">Claude</b>, IA da Anthropic.</p></div></div>
   <p class="note" style="margin:0">Software livre sob a licença <b>${esc(I.licenca)}</b>: pode usar, estudar, modificar e compartilhar. O código está em <a href="${esc(I.repo)}" target="_blank" rel="noopener">${esc(I.repo.replace('https://',''))}</a>.</p>
+  ${N&&N.updCheck?`<div class="cr" style="align-items:center"><b>Atualizações</b><button id="abUpd" style="min-height:32px">Procurar agora</button><span id="updSt">${esc(updStatusText()||'O Recorte procura versão nova sozinho quando abre.')}</span><label style="grid-column:1/-1;display:flex;gap:8px;align-items:center;font-size:12px;color:var(--mu)"><input type="checkbox" id="abUA" ${updAuto()?'checked':''}> Procurar sozinho ao abrir</label></div>`:''}
   ${list}<p class="note" style="margin:0">Obrigado a todos esses projetos! Os textos completos das licenças vão junto com o app.</p></div>
   <div class="btns"><button id="abLic">Ver a licença</button><button id="xC">Fechar</button></div>`;
   ovl.classList.add('on');$('#xC').onclick=closeBox;$('#abLic').onclick=()=>aboutModal(true);
+  if($('#abUpd')){$('#abUpd').onclick=async()=>{$('#updSt').textContent='Procurando…';const r=await updCheck(true);if(!r)return;
+      if(r.ok)$('#updSt').textContent=updStatusText()||(r.version&&r.version!==r.current?`Versão ${r.version} encontrada.`:`Você já está na versão mais nova (${r.current||''}).`);
+      else $('#updSt').textContent=r.err==='dev'?'Só funciona no Recorte instalado.':'Não deu pra procurar: '+r.err};
+    $('#abUA').onchange=e=>{try{localStorage['recorte:updAuto']=e.target.checked?'1':'0'}catch(er){}}}
 }
 $('#logoBtn').onclick=()=>aboutModal();$('#logoBtn').onkeydown=e=>{if(e.key==='Enter')aboutModal()};
+
+/* ---------- atualização automática ---------- */
+const UPD={st:'',v:'',notes:'',p:0,manual:false};
+const updAuto=()=>{try{return localStorage['recorte:updAuto']!=='0'}catch(e){return true}};
+const stripTags=x=>String(x||'').replace(/<br\s*\/?>/gi,'\n').replace(/<\/(p|li|h\d)>/gi,'\n').replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").trim();
+function updBar(){
+  const b=$('#updBar');if(!b)return;let h='';
+  if(UPD.st==='available')h=`<p>Tem versão nova do Recorte: <b>${esc(UPD.v)}</b><small>Baixa só o que mudou e instala quando você mandar.</small></p><button class="pri" data-upd="dl">Baixar</button>${UPD.notes?'<button data-upd="notes">O que mudou?</button>':''}<button data-upd="later">Depois</button>`;
+  else if(UPD.st==='downloading')h=`<p>Baixando a versão ${esc(UPD.v)}… ${Math.round(UPD.p*100)}%</p><div class="bar"><i style="width:${(UPD.p*100).toFixed(1)}%"></i></div>`;
+  else if(UPD.st==='ready')h=`<p>Atualização ${esc(UPD.v)} pronta!<small>Seu projeto é salvo antes de reiniciar. Se preferir, ela instala sozinha quando você fechar o Recorte.</small></p><button class="pri" data-upd="go">Reiniciar e atualizar</button><button data-upd="hide">Agora não</button>`;
+  b.innerHTML=h;b.classList.toggle('on',!!h);
+}
+const updErr=m=>/No published versions/i.test(m)?'ainda não tem nenhuma versão publicada no GitHub.':/ERR_INTERNET|ENOTFOUND|ENETUNREACH|EAI_AGAIN|net::/i.test(m)?'sem internet agora.':/404/.test(m)?'não achei as versões no GitHub (o repositório está público?).':/latest\.yml/i.test(m)?'a release no GitHub está sem o arquivo latest.yml.':m;
+function updStatusText(){return UPD.st==='available'?`Versão ${UPD.v} disponível.`:UPD.st==='downloading'?`Baixando ${UPD.v}… ${Math.round(UPD.p*100)}%`:UPD.st==='ready'?`Versão ${UPD.v} pronta pra instalar.`:''}
+if(N&&N.onUpd)N.onUpd((ev,d)=>{
+  if(ev==='available'){UPD.v=d.version;UPD.notes=stripTags(d.notes);let skip='';try{skip=localStorage['recorte:updSkip']||''}catch(e){}
+    if(!UPD.manual&&skip===d.version)return;UPD.st='available';updBar()}
+  else if(ev==='none'){if(UPD.manual)toast('Você já está na versão mais nova.');UPD.st='';updBar()}
+  else if(ev==='progress'){UPD.st='downloading';UPD.p=d.p;updBar()}
+  else if(ev==='ready'){UPD.st='ready';UPD.v=d.version||UPD.v;updBar()}
+  else if(ev==='error'){if(UPD.manual||UPD.st==='downloading')toast('Não deu pra atualizar agora: '+updErr(d.msg||'sem internet'),5000);if(UPD.st==='downloading'){UPD.st='available';updBar()}}
+  const a=$('#updSt');if(a&&updStatusText())a.textContent=updStatusText();
+});
+$('#updBar').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-upd]');if(!b)return;const a=b.dataset.upd;
+  if(a==='dl'){UPD.st='downloading';UPD.p=0;updBar();const ok=await N.updDownload();if(!ok&&UPD.st==='downloading'){UPD.st='available';updBar();toast('O download falhou. Tenta de novo daqui a pouco.',4000)}}
+  else if(a==='later'){try{localStorage['recorte:updSkip']=UPD.v}catch(er){}UPD.st='';updBar();toast('Ok! Dá pra atualizar depois em Sobre o Recorte.',3500)}
+  else if(a==='hide'){$('#updBar').classList.remove('on')}
+  else if(a==='notes'){box.classList.add('wide');box.innerHTML=`<h2>O que mudou na ${esc(UPD.v)}</h2><div class="about"><pre style="color:var(--tx,#fff);font:14px/1.55 Inter,sans-serif">${esc(UPD.notes)}</pre></div><div class="btns"><button id="xC">Fechar</button></div>`;ovl.classList.add('on');$('#xC').onclick=closeBox}
+  else if(a==='go'){try{await saveNow()}catch(er){}N.updInstall()}
+});
+async function updCheck(manual){
+  if(!N||!N.updCheck)return null;UPD.manual=!!manual;const r=await N.updCheck();UPD.manual=false;
+  if(!r.ok&&r.err!=='dev')r.err=updErr(r.err);
+  if(!r.ok&&manual)toast(r.err==='dev'?'Atualização automática só funciona no Recorte instalado.':'Não deu pra procurar atualização: '+r.err,4500);
+  return r;
+}
 
 /* ---------- músicas e efeitos sonoros (gerados por código, livres) ---------- */
 let SND=null,sndSrc=null,sndTab='sfx';const sfxCache=new Map();
@@ -2118,6 +2164,7 @@ async function demo(){
     if(!ok){try{const l=(await req(store('projects').getAll())).sort((a,b)=>b.updated-a.updated);if(l[0])ok=await loadProject(l[0].id)}catch(e){}}}
   if(!ok){await demo();renderBin();all();if(idb)saveNow();else status('Sem salvamento automático')}
   requestAnimationFrame(loop);
+  if(N&&N.updCheck&&updAuto())setTimeout(()=>updCheck(false),8000);
   try{if(!localStorage['recorte:helpSeen'])setTimeout(()=>toast('Primeira vez aqui? O botão Ajuda (ou F1) explica cada função.',6000),1500)}catch(e){}
   if(N&&N.takeOpenFile){N.onOpenFile(openRecortePath);const fp=await N.takeOpenFile();if(fp)openRecortePath(fp)}
 })();
