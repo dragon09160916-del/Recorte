@@ -554,11 +554,29 @@ function mk(kind,o){
 }
 
 /* ---------- keyframes ---------- */
-function val(c,k,l){const a=c.kf?.[k];if(!a||!a.length)return c[k];if(l<=a[0][0])return a[0][1];const L=a[a.length-1];if(l>=L[0])return L[1];for(let i=0;i<a.length-1;i++){const[t1,v1]=a[i],[t2,v2]=a[i+1];if(l<=t2){let p=(l-t1)/(t2-t1||1);if(c.ease!=='lin')p=p*p*(3-2*p);return v1+(v2-v1)*p}}return c[k]}
+/* curvas: cada keyframe pode ter um 3º item com a curva do trecho até o próximo (nome pronto ou [x1,y1,x2,y2]).
+   Sem curva, vale o padrão do clipe (c.ease: Suave ou Linear), como era antes. */
+const EZP={lin:'Linear',suave:'Suave',in:'Acelerar',out:'Desacelerar',forte:'Bem suave',back:'Passar e voltar',bounce:'Quicar',elastic:'Elástico',hold:'Segurar'};
+const EZB={lin:[0,0,1,1],suave:[.42,0,.58,1],in:[.42,0,1,1],out:[0,0,.58,1],forte:[.65,0,.35,1],back:[.34,1.56,.64,1]};
+function bez(x1,y1,x2,y2,p){
+  const cx=3*x1,bx=3*(x2-x1)-cx,ax=1-cx-bx,cy=3*y1,by=3*(y2-y1)-cy,ay=1-cy-by,X=t=>((ax*t+bx)*t+cx)*t;
+  let t=p;for(let i=0;i<8;i++){const x=X(t)-p,d=(3*ax*t+2*bx)*t+cx;if(Math.abs(x)<1e-5)break;if(Math.abs(d)<1e-6){t=NaN;break}t-=x/d}
+  if(!(t>=0&&t<=1)){let lo=0,hi=1;t=p;for(let i=0;i<30;i++){const x=X(t);if(Math.abs(x-p)<1e-5)break;if(x<p)lo=t;else hi=t;t=(lo+hi)/2}}
+  return((ay*t+by)*t+cy)*t;
+}
+function EZ(e,p){
+  if(Array.isArray(e))return bez(e[0],e[1],e[2],e[3],p);
+  switch(e){case'lin':return p;case'hold':return p<1?0:1;case'in':case'out':case'forte':case'back':{const b=EZB[e];return bez(b[0],b[1],b[2],b[3],p)}
+    case'bounce':{const n=7.5625,d=2.75;if(p<1/d)return n*p*p;if(p<2/d)return n*(p-=1.5/d)*p+.75;if(p<2.5/d)return n*(p-=2.25/d)*p+.9375;return n*(p-=2.625/d)*p+.984375}
+    case'elastic':return p<=0?0:p>=1?1:Math.pow(2,-10*p)*Math.sin((p*10-.75)*2*Math.PI/3)+1;
+    default:return p*p*(3-2*p)}
+}
+const kEase=(c,a,i)=>a[i][2]??(c.ease==='lin'?'lin':'suave');
+function val(c,k,l){const a=c.kf?.[k];if(!a||!a.length)return c[k];if(l<=a[0][0])return a[0][1];const L=a[a.length-1];if(l>=L[0])return L[1];for(let i=0;i<a.length-1;i++){const[t1,v1]=a[i],[t2,v2]=a[i+1];if(l<=t2){const p=EZ(kEase(c,a,i),(l-t1)/(t2-t1||1));return v1+(v2-v1)*p}}return c[k]}
 const kIdx=(c,k,l)=>(c.kf?.[k]||[]).findIndex(p=>Math.abs(p[0]-l)<1/60);
 function setKey(c,k,l,v){c.kf=c.kf||{};const a=c.kf[k]=c.kf[k]||[];const i=kIdx(c,k,l);if(i>=0)a[i][1]=v;else{a.push([+l.toFixed(3),v]);a.sort((x,y)=>x[0]-y[0])}}
 function kTimes(c){const s=new Set();for(const k of KALL)for(const p of c.kf?.[k]||[])s.add(p[0]);return[...s].sort((a,b)=>a-b)}
-function shiftKf(c,dt){for(const k in c.kf)c.kf[k]=c.kf[k].map(([a,v])=>[+(a-dt).toFixed(3),v])}
+function shiftKf(c,dt){for(const k in c.kf)c.kf[k]=c.kf[k].map(p=>[+(p[0]-dt).toFixed(3),p[1],...p.slice(2)])}
 
 /* ---------- curvas de velocidade ---------- */
 const TAU=Math.PI*2;
@@ -1211,7 +1229,7 @@ function setSpeed(c,v){
   v=clamp(+v,.1,10);const m=mOf(c),old=c.dur,end=c.start+old;let nd=old*c.speed/v;
   if(m&&isMed(c)){const maxD=Math.max(.1,(m.dur-c.inP)/v);if(nd>maxD)nd=maxD}
   const r=nd/old;c.dur=nd;c.speed=+v.toFixed(3);
-  for(const k in c.kf)c.kf[k]=c.kf[k].map(([a,b])=>[+(a*r).toFixed(3),b]);
+  for(const k in c.kf)c.kf[k]=c.kf[k].map(p=>[+(p[0]*r).toFixed(3),p[1],...p.slice(2)]);
   if(c.track===mainIdx()){const dl=nd-old;for(const x of clips)if(x!==c&&x.track===c.track&&x.start>=end-.01)x.start=Math.max(0,x.start+dl)}
 }
 function split(){const c=clipToSplit();if(!c)return;commit(()=>{sel=splitAt(c,t).id})}
@@ -1352,7 +1370,7 @@ function renderProps(){
   if(c.kind==='text'||c.kind==='shape')h+=r3mG();
   if(vis||c.kind==='text'||c.kind==='shape'||c.kind==='scene3d'){const onMain=c.track===mainIdx();h+=G2('lay','Camadas',`<div class="tgl"><button data-lay="-1">⬆ Pra frente</button><button data-lay="1" ${onMain?'disabled':''}>⬇ Pra trás</button></div><div class="tgl"><button data-lay="-2">⏫ Frente de tudo</button><button data-lay="2" ${onMain?'disabled':''}>⏬ Trás de tudo</button></div><p class="note" style="margin-top:8px">${onMain?'Este clipe está no vídeo principal, que é a camada de baixo. "Pra frente" leva ele pra cima dos outros.':'A trilha de cima aparece na frente. Vídeos e fotos podem ficar na frente dos textos.'} Atalhos: Ctrl+] e Ctrl+[ (com Shift: de tudo).</p>`)}
   if(c.kind==='text'||c.kind==='shape')h+=G2('bl2','Mesclagem',SEL('blend','Modo',optsOf(BLEND,c.blend)));
-  if(c.kind!=='audio')h+=G2('pos','Posição e keyframes',`<div class="kfnav"><button data-kn="-1">◂ Anterior</button><button data-kn="1">Próximo ▸</button><button data-kclr="1">Limpar</button></div>${R('scale','Escala',.1,3,.01)}${R('x','X',-100,100,.5)}${R('y','Y',-100,100,.5)}${R('rot','Girar',-360,360,1)}${R('op','Opacidade',0,1,.01)}<div class="tgl">${vis?`<button data-fit="contain" class="${c.fit==='contain'?'on':''}">Encaixar</button><button data-fit="cover" class="${c.fit==='cover'?'on':''}">Preencher</button>`:''}<button data-ease="${c.ease==='lin'?'suave':'lin'}">${c.ease==='lin'?'Linear':'Suave'}</button><button data-reset="1">Resetar</button></div>`);
+  if(c.kind!=='audio')h+=G2('pos','Posição e keyframes',`<div class="kfnav"><button data-kn="-1">◂ Anterior</button><button data-kn="1">Próximo ▸</button><button data-kclr="1">Limpar</button></div>${R('scale','Escala',.1,3,.01)}${R('x','X',-100,100,.5)}${R('y','Y',-100,100,.5)}${R('rot','Girar',-360,360,1)}${R('op','Opacidade',0,1,.01)}<div class="tgl">${vis?`<button data-fit="contain" class="${c.fit==='contain'?'on':''}">Encaixar</button><button data-fit="cover" class="${c.fit==='cover'?'on':''}">Preencher</button>`:''}<button data-ease="${c.ease==='lin'?'suave':'lin'}" title="Curva padrão dos trechos que não têm curva própria no Editor de curvas">${c.ease==='lin'?'Linear':'Suave'}</button><button data-reset="1">Resetar</button></div><button data-kcv="1" style="width:100%;margin-top:8px" title="Controla como cada trecho da animação acelera">📈 Editor de curvas</button>`);
   if(snd){
     h+=G2('dn','Reduzir ruído (IA)',dnRun&&dnRun.id===c.id?`<p class="note" id="dnMsg">${esc(dnRun.msg)}</p>`:c.dnFrom?`<p class="note">Voz limpa (${Math.round((c.dnW||1)*100)}%). Pra trocar a força, volte ao original e limpe de novo.</p><div class="tgl"><button data-dnback="1">Voltar ao som original</button></div>`:`<p class="note">Tira chiado, vento, ar-condicionado e barulho de fundo da voz. Roda no seu PC, sem internet.${c.kind==='video'?' O som limpo vai pra uma trilha de áudio, no lugar do som do vídeo.':''}</p><div class="rw w"><span>Força</span><select id="dnS"><option value="0.5">Leve</option><option value="0.8" selected>Média</option><option value="1">Forte</option></select></div><div class="tgl"><button class="pri" data-dn="1" ${dnRun?'disabled':''}>Limpar a voz</button></div>`);
     h+=G2('vfx','Efeitos de voz',`<div class="chips t">${Object.entries(VFX).map(([k,[n]])=>`<button data-vfx="${k}" class="${(c.vfx||'none')===k?'on':''}">${n}</button>`).join('')}</div><div style="height:10px"></div>${R('vfxP','Tom',-12,12,1)}${R('vfxRob','Robô',0,1,.01)}${R('vfxDist','Distorção',0,1,.01)}${R('vfxE','Eco',0,1,.01)}${c.vfxE>0?R('vfxEt','Tempo do eco',.05,1,.01):''}${R('vfxR','Reverb',0,1,.01)}${c.vfxR>0?R('vfxRs','Tamanho',.3,5,.1):''}<p class="note" style="margin-top:6px">Você ouve no preview do mesmo jeito que vai sair no vídeo.</p>`);
@@ -1436,6 +1454,7 @@ Pn.addEventListener('click',e=>{
   if(d.cutb){const n=cutOnBeats(c);toast(n?`Cortado em ${n+1} partes`:'Nenhum marcador dentro do clipe');if(n)push(s);all();return}
   if(d.norm){if(!normalize(c)){toast('Sem áudio pra normalizar');return}toast('Volume ajustado para '+Math.round(c.vol*100)+'%')}
   else if(d.kd){const k=d.kd,l=lt(c),i=kIdx(c,k,l);if(i>=0){c.kf[k].splice(i,1);if(!c.kf[k].length){c[k]=val(c,k,l);delete c.kf[k]}}else setKey(c,k,l,val(c,k,l))}
+  else if(d.kcv){curveModal();return}
   else if(d.kclr){const l=lt(c);for(const k of KALL){c[k]=val(c,k,l)}c.kf={}}
   else if(d.b)c[d.b]=!c[d.b];
   else if(d.anim)c.anim=d.anim;
@@ -1999,6 +2018,88 @@ $('#scopes header').onclick=e=>{const b=e.target.closest('[data-sc]');if(!b)retu
   hd.addEventListener('pointermove',e=>{if(!st)return;const l=Math.max(0,Math.min(st.pw-el.offsetWidth,st.l+e.clientX-st.x)),tp=Math.max(0,Math.min(st.ph-el.offsetHeight,st.t+e.clientY-st.y));el.style.left=l+'px';el.style.top=tp+'px';el.style.bottom='auto'});
   hd.addEventListener('pointerup',()=>{st=null})})();
 try{if(localStorage['recorte:scopeOn']==='1')setTimeout(()=>scopeSet(true),500)}catch(e){}
+
+/* ---------- editor de curvas dos keyframes ---------- */
+const KLBL={x:'Posição X',y:'Posição Y',scale:'Escala',rot:'Girar',op:'Opacidade',r3x:'Girar X (3D)',r3y:'Girar Y (3D)',z3:'Aproximar (3D)',rx:'Girar X',ry:'Girar Y',rz:'Girar Z',os:'Tamanho',cy:'Câmera: girar',cp:'Câmera: inclinar',cd:'Câmera: distância',fov:'Câmera: zoom',ex:'Explodir',px3:'Posição X',py3:'Posição Y',pz3:'Posição Z'};
+const CV={o:null,k:null,seg:0,pt:-1,an:0};
+function cvTargets(c){const L=[{o:c,n:''}];if(c.kind==='scene3d'){const o=OB(c);if(o!==c)L.push({o,n:'Objeto: '})}return L}
+function curveModal(){
+  const c=byId(sel);if(!c)return;
+  const props=[];for(const T of cvTargets(c))for(const k in T.o.kf||{})if(T.o.kf[k].length>=2)props.push({o:T.o,k,n:T.n+(KLBL[k]||k)});
+  box.classList.add('wide');
+  if(!props.length){box.innerHTML=`<h2>Editor de curvas</h2><p>Esse clipe ainda não tem animação. Marque pelo menos dois keyframes ◆ numa propriedade (por exemplo, a Escala no começo e no fim) e volte aqui pra escolher como ela acelera.</p><div class="btns"><button id="xC">Fechar</button></div>`;ovl.classList.add('on');$('#xC').onclick=closeBox;return}
+  if(!props.some(p=>p.o===CV.o&&p.k===CV.k)){CV.o=props[0].o;CV.k=props[0].k;CV.seg=0;CV.pt=-1}
+  box.innerHTML=`<h2>Editor de curvas</h2>
+  <div class="chips t" id="cvP">${props.map((p,i)=>`<button data-cvp="${i}" class="${p.o===CV.o&&p.k===CV.k?'on':''}">${esc(p.n)}</button>`).join('')}</div>
+  <canvas id="cvG" width="1520" height="460" style="width:100%;height:230px;border-radius:12px;background:#0b0c0e;border:1px solid var(--ln);touch-action:none;cursor:crosshair"></canvas>
+  <p class="note" id="cvInfo" style="margin:0"></p>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:14px;align-items:start">
+    <div><div class="chips t" id="cvE">${Object.entries(EZP).map(([k,n])=>`<button data-cve="${k}">${n}</button>`).join('')}<button data-cve="custom" title="Arraste as alças do quadrado ao lado">Personalizada</button></div>
+    <div class="tgl" style="margin-top:8px"><button id="cvAllP">Usar em todos os trechos desta propriedade</button><button id="cvAll">Usar em todas as animações do clipe</button></div></div>
+    <div><canvas id="cvB" width="400" height="400" style="width:200px;height:200px;border-radius:12px;background:#0b0c0e;border:1px solid var(--ln);touch-action:none"></canvas><div id="cvBall" style="height:14px;margin-top:6px;position:relative;background:var(--pn2);border-radius:7px"><i style="position:absolute;top:1px;left:0;width:12px;height:12px;border-radius:50%;background:var(--ac)"></i></div></div>
+  </div>
+  <p class="note" style="margin:0">No gráfico: clique num trecho pra escolher a curva dele, arraste os pontos pra mudar o valor (pra cima e pra baixo) e o momento (pros lados). No quadrado: arraste as duas alças pra fazer uma curva sua.</p>
+  <div class="btns"><button id="xC">Fechar</button></div>`;
+  ovl.classList.add('on');$('#xC').onclick=closeBox;
+  $('#cvP').onclick=e=>{const b=e.target.closest('[data-cvp]');if(!b)return;const p=props[+b.dataset.cvp];CV.o=p.o;CV.k=p.k;CV.seg=0;CV.pt=-1;curveModal()};
+  const A=()=>CV.o.kf[CV.k];
+  const setE=(i,e)=>{const a=A();if(!a[i])return;if(e==null)a[i].length=2;else a[i][2]=e};
+  $('#cvE').onclick=e=>{const b=e.target.closest('[data-cve]');if(!b)return;const s0=snap(),v=b.dataset.cve;
+    if(v==='custom'){const cur=kEase(CV.o,A(),CV.seg);setE(CV.seg,Array.isArray(cur)?cur:(EZB[cur]||EZB.forte).slice())}else setE(CV.seg,v);push(s0);dirty();cvDraw();draw()};
+  $('#cvAllP').onclick=()=>{const s0=snap(),e=A()[CV.seg][2]??kEase(CV.o,A(),CV.seg);A().forEach((p,i)=>{if(i<A().length-1)p[2]=Array.isArray(e)?e.slice():e});push(s0);dirty();cvDraw();toast('Curva usada em todos os trechos')};
+  $('#cvAll').onclick=()=>{const s0=snap(),e=A()[CV.seg][2]??kEase(CV.o,A(),CV.seg);for(const p of props)p.o.kf[p.k].forEach((q,i,a)=>{if(i<a.length-1)q[2]=Array.isArray(e)?e.slice():e});push(s0);dirty();cvDraw();toast('Curva usada em todas as animações')};
+  // gráfico do valor no tempo
+  const G=$('#cvG');let drag=null;
+  const geo=()=>{const W=G.width,H=G.height,a=A(),vs=a.map(p=>p[1]);let lo=Math.min(...vs),hi=Math.max(...vs);
+    for(let i=0;i<=120;i++){const v=val(CV.o,CV.k,a[0][0]+(a[a.length-1][0]-a[0][0])*i/120);if(v<lo)lo=v;if(v>hi)hi=v}
+    if(hi-lo<1e-6){lo-=1;hi+=1}const pad=(hi-lo)*.12,t0=0,t1=Math.max(c.dur,a[a.length-1][0]);
+    return{W,H,L:70,R:W-30,T:30,B:H-50,lo:lo-pad,hi:hi+pad,t0,t1}};
+  const tx=(g,t)=>g.L+(t-g.t0)/(g.t1-g.t0)*(g.R-g.L),vy=(g,v)=>g.B-(v-g.lo)/(g.hi-g.lo)*(g.B-g.T);
+  const pos=e=>{const r=G.getBoundingClientRect();return[(e.clientX-r.left)*G.width/r.width,(e.clientY-r.top)*G.height/r.height]};
+  G.onpointerdown=e=>{const[x,y]=pos(e),g=geo(),a=A();let best=-1,bd=24;a.forEach((p,i)=>{const d=Math.hypot(tx(g,p[0])-x,vy(g,p[1])-y);if(d<bd){bd=d;best=i}});
+    if(best>=0){CV.pt=best;CV.seg=Math.min(best,a.length-2);drag={i:best,s0:snap(),moved:false};G.setPointerCapture(e.pointerId);t=c.start+a[best][0];syncScr()}
+    else{const l=g.t0+(x-g.L)/(g.R-g.L)*(g.t1-g.t0);for(let i=0;i<a.length-1;i++)if(l>=a[i][0]&&l<=a[i+1][0]){CV.seg=i;CV.pt=-1}}
+    cvDraw()};
+  G.onpointermove=e=>{if(!drag)return;const[x,y]=pos(e),g=geo(),a=A(),i=drag.i;drag.moved=true;
+    const mn=i>0?a[i-1][0]+1/30:0,mx=i<a.length-1?a[i+1][0]-1/30:Math.max(c.dur,a[i][0]);
+    a[i][0]=+clamp(g.t0+(x-g.L)/(g.R-g.L)*(g.t1-g.t0),mn,mx).toFixed(3);a[i][1]=+(g.lo+(g.B-y)/(g.B-g.T)*(g.hi-g.lo)).toFixed(4);
+    t=c.start+a[i][0];syncScr();draw();cvDraw()};
+  G.onpointerup=()=>{if(drag&&drag.moved){push(drag.s0);dirty();renderProps()}drag=null};
+  // quadrado da curva personalizada
+  const B=$('#cvB');let bdrag=null;
+  const bmap=()=>{const S=B.width,m=60,sz=S-2*m;return{S,m,sz,X:x=>m+x*sz,Y:y=>m+(1-y)*sz,ix:px=>(px-m)/sz,iy:py=>1-(py-m)/sz}};
+  const bpos=e=>{const r=B.getBoundingClientRect();return[(e.clientX-r.left)*B.width/r.width,(e.clientY-r.top)*B.height/r.height]};
+  B.onpointerdown=e=>{const a=A(),cur=kEase(CV.o,a,CV.seg),b=Array.isArray(cur)?cur:EZB[cur];const[x,y]=bpos(e),M=bmap();if(!b){toast('Essa curva não tem alças. Escolha "Personalizada" pra criar uma.');return}
+    const d1=Math.hypot(M.X(b[0])-x,M.Y(b[1])-y),d2=Math.hypot(M.X(b[2])-x,M.Y(b[3])-y);bdrag={h:d1<d2?0:1,s0:snap()};if(!Array.isArray(cur))setE(CV.seg,b.slice());B.setPointerCapture(e.pointerId)};
+  B.onpointermove=e=>{if(!bdrag)return;const[x,y]=bpos(e),M=bmap(),b=A()[CV.seg][2];b[bdrag.h*2]=+clamp(M.ix(x),0,1).toFixed(3);b[bdrag.h*2+1]=+clamp(M.iy(y),-.6,1.6).toFixed(3);draw();cvDraw()};
+  B.onpointerup=()=>{if(bdrag){push(bdrag.s0);dirty()}bdrag=null};
+  cvDraw();cancelAnimationFrame(CV.an);
+  const t00=performance.now();const anim=now=>{if(!document.getElementById('cvBall')||!ovl.classList.contains('on'))return;const a=A(),q=((now-t00)/1200)%1.4,p=Math.min(1,q/1.1);
+    const v=EZ(kEase(CV.o,a,CV.seg),p),el=$('#cvBall i'),w=$('#cvBall').clientWidth-12;el.style.transform=`translateX(${(v*w).toFixed(1)}px)`;CV.an=requestAnimationFrame(anim)};CV.an=requestAnimationFrame(anim);
+}
+function cvDraw(){
+  const c=byId(sel),G=$('#cvG'),B=$('#cvB');if(!c||!G||!CV.o?.kf?.[CV.k])return;const a=CV.o.kf[CV.k],X=G.getContext('2d');
+  const W=G.width,H=G.height,vs=a.map(p=>p[1]);let lo=Math.min(...vs),hi=Math.max(...vs);for(let i=0;i<=120;i++){const v=val(CV.o,CV.k,a[0][0]+(a[a.length-1][0]-a[0][0])*i/120);if(v<lo)lo=v;if(v>hi)hi=v}
+  if(hi-lo<1e-6){lo-=1;hi+=1}const pad=(hi-lo)*.12;lo-=pad;hi+=pad;const L=70,R=W-30,T=30,Bt=H-50,t1=Math.max(c.dur,a[a.length-1][0]);
+  const tx=t=>L+t/t1*(R-L),vy=v=>Bt-(v-lo)/(hi-lo)*(Bt-T),f=FMT[CV.k]||(x=>Math.round(x*100)/100);
+  X.clearRect(0,0,W,H);X.font='600 20px Inter,sans-serif';X.fillStyle='#ffffff55';X.strokeStyle='#ffffff14';X.lineWidth=2;
+  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=vy(v);X.beginPath();X.moveTo(L,y);X.lineTo(R,y);X.stroke();X.textAlign='right';X.fillText(String(f(+v.toFixed(3))),L-10,y+7)}
+  const st=t1>8?2:t1>3?1:.5;X.textAlign='center';for(let s2=0;s2<=t1+1e-6;s2+=st){const x=tx(s2);X.beginPath();X.moveTo(x,T);X.lineTo(x,Bt);X.stroke();X.fillText(s2.toFixed(st<1?1:0)+'s',x,H-18)}
+  const i0=CV.seg;X.fillStyle='#4c8dff22';X.fillRect(tx(a[i0][0]),T,tx(a[i0+1][0])-tx(a[i0][0]),Bt-T);
+  X.strokeStyle='#4c8dff';X.lineWidth=4;X.beginPath();for(let i=0;i<=400;i++){const l=a[0][0]+(a[a.length-1][0]-a[0][0])*i/400,x=tx(l),y=vy(val(CV.o,CV.k,l));i?X.lineTo(x,y):X.moveTo(x,y)}X.stroke();
+  const l=lt(c);if(l>=0&&l<=t1){X.strokeStyle='#f5c542';X.lineWidth=2;X.beginPath();X.moveTo(tx(l),T);X.lineTo(tx(l),Bt);X.stroke()}
+  a.forEach((p,i)=>{const x=tx(p[0]),y=vy(p[1]);X.fillStyle=i===CV.pt?'#fff':'#f5c542';X.beginPath();X.moveTo(x,y-11);X.lineTo(x+11,y);X.lineTo(x,y+11);X.lineTo(x-11,y);X.closePath();X.fill()});
+  const e=kEase(CV.o,a,i0),en=Array.isArray(e)?'Personalizada':EZP[e]||e;
+  $('#cvInfo').textContent=`Trecho ${i0+1} de ${a.length-1}: de ${a[i0][0].toFixed(2)}s (${f(a[i0][1])}) até ${a[i0+1][0].toFixed(2)}s (${f(a[i0+1][1])}) · curva: ${en}${a[i0][2]==null?' (padrão do clipe)':''}`;
+  box.querySelectorAll('[data-cve]').forEach(b=>b.classList.toggle('on',Array.isArray(e)?b.dataset.cve==='custom':b.dataset.cve===e));
+  // quadrado da curva
+  const Y=B.getContext('2d'),S=B.width,m=60,sz=S-2*m,bx=x=>m+x*sz,by=y=>m+(1-y)*sz;Y.clearRect(0,0,S,S);
+  Y.strokeStyle='#ffffff18';Y.lineWidth=2;Y.strokeRect(m,m,sz,sz);Y.beginPath();Y.moveTo(bx(0),by(0));Y.lineTo(bx(1),by(1));Y.setLineDash([8,8]);Y.stroke();Y.setLineDash([]);
+  Y.strokeStyle='#4c8dff';Y.lineWidth=5;Y.beginPath();for(let i=0;i<=200;i++){const p=i/200,v=EZ(e,p);i?Y.lineTo(bx(p),by(v)):Y.moveTo(bx(p),by(v))}Y.stroke();
+  const b=Array.isArray(e)?e:EZB[e];if(b){Y.strokeStyle='#ffffff80';Y.lineWidth=2;Y.beginPath();Y.moveTo(bx(0),by(0));Y.lineTo(bx(b[0]),by(b[1]));Y.moveTo(bx(1),by(1));Y.lineTo(bx(b[2]),by(b[3]));Y.stroke();
+    for(const[hx,hy]of[[b[0],b[1]],[b[2],b[3]]]){Y.fillStyle='#fff';Y.beginPath();Y.arc(bx(hx),by(hy),13,0,7);Y.fill()}}
+  else{Y.fillStyle='#ffffff60';Y.font='600 22px Inter,sans-serif';Y.textAlign='center';Y.fillText('sem alças',S/2,S-18)}
+}
 
 /* ---------- músicas e efeitos sonoros (gerados por código, livres) ---------- */
 let SND=null,sndSrc=null,sndTab='sfx';const sfxCache=new Map();

@@ -57,8 +57,9 @@ window.AJUDA = [
 <li>Coloque o cursor no momento em que a animação começa e ajuste <b>Posição e keyframes</b> (posição, tamanho, giro, opacidade).</li>
 <li>Clique no losango ◆ ao lado do valor pra marcar um keyframe (ou <kbd>K</kbd> pra marcar tudo).</li>
 <li>Ande com o cursor e mude o valor: o Recorte cria o movimento entre os dois pontos.</li>
+<li><b>Editor de curvas</b> (botão embaixo dos keyframes): escolha como cada trecho acelera. Tem Linear, Suave, Acelerar, Desacelerar, Bem suave, Passar e voltar, Quicar, Elástico, Segurar e Personalizada (arraste as duas alças). No gráfico, dá pra arrastar os pontos pra mudar o valor e o momento.</li>
 </ol>
-<p class="tip">Dá pra arrastar o texto ou a foto direto na tela de preview.</p>` },
+<p class="tip">Dá pra arrastar o texto ou a foto direto na tela de preview. Os trechos sem curva própria usam o botão Suave/Linear do clipe.</p>` },
 
   { id: 'transicoes', cat: 'Edição', t: 'Transições e fade', b: `
 <ul>

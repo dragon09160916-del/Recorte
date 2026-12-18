@@ -86,6 +86,10 @@ Chroma key, LUTs, filtros e ajustes de cor rodam na placa de vídeo, em resoluç
 
 Na hora de exportar, escolha onde o vídeo vai: **YouTube**, **YouTube 4K**, **Shorts**, **Reels/TikTok**, **Instagram feed**, **WhatsApp**, **Discord** ou **Personalizado**. O Recorte acerta formato, resolução e qualidade, avisa se o formato do projeto não bate (com botão pra mudar ou reenquadrar) e, no WhatsApp e no Discord, calcula a qualidade pra caber no limite de tamanho. A exportação usa a **placa de vídeo** quando tem (NVIDIA NVENC, Intel Quick Sync ou AMD AMF), que é bem mais rápida, e volta pro processador sozinha se a placa falhar.
 
+## Editor de curvas
+
+Em **Posição e keyframes**, o botão **Editor de curvas** mostra o gráfico de cada animação e deixa escolher como cada trecho acelera: Linear, Suave, Acelerar, Desacelerar, Bem suave, Passar e voltar, Quicar, Elástico, Segurar ou uma curva sua, arrastando as alças. Dá pra arrastar os pontos no gráfico pra mudar o valor e o momento.
+
 ## Mixer, medidores e escopos
 
 Perto do play ficam o **medidor de volume** geral e os botões **Mixer** e **Escopos**. O Mixer tem fader, mudo, solo e medidor por trilha, e no Master mostra o pico e o **LUFS** (o volume que YouTube e Spotify usam pra nivelar, em torno de −14). Os escopos mostram **forma de onda**, **parade RGB**, **vetorscópio** (com a linha da pele) e **histograma**, pra acertar a cor e a luz.

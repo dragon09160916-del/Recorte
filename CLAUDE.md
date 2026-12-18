@@ -96,6 +96,11 @@ Editor de vídeo em Electron. O dono do projeto fala português; responda e escr
 - `two`: no shader do warp, `Fx` espelha o u quando a face está de costas (`M[10]<0`), então texto/elemento ficam legíveis no giro. Fotos e vídeos continuam espelhados de costas.
 - A seção "Rotação 3D" (`r3mG()` dentro do `renderProps`) aparece pra vídeo, foto, texto e elemento; os presets (`data-r3p`) são os mesmos.
 
+## Curvas dos keyframes
+- Keyframe = `[tempo, valor, curva?]`. A curva (3º item) vale do keyframe até o próximo: nome (`EZP`: lin, suave, in, out, forte, back, bounce, elastic, hold) ou `[x1,y1,x2,y2]` (cubic-bezier, como no CSS). Sem 3º item → `c.ease` do clipe (Suave = smoothstep, igual ao de antes; Linear). `EZ(e,p)` + `bez()` (Newton com bisseção de reserva); `val()` usa `kEase`. Quem refaz listas de keyframes tem que manter o 3º item (`shiftKf`, velocidade: `...p.slice(2)`).
+- `curveModal()` (botão `data-kcv` em "Posição e keyframes"): escolhe a propriedade animada (do clipe e, em Cena 3D, do objeto selecionado via `OB(c)`), gráfico valor×tempo (clique escolhe o trecho; arrastar ponto muda valor e tempo, sem passar dos vizinhos ±1/30 s; `snap/push` pra desfazer), presets, "Personalizada" com quadrado de alças (y de −0,6 a 1,6 permite passar do alvo) e bolinha de prévia. "Usar em todos os trechos" / "em todas as animações".
+- Testado: ease-in/ease-out batem com o CSS (0,315 / 0,685 em 0,5); projeto antigo dá os mesmos valores; dividir o clipe mantém as curvas.
+
 ## Medidores, Mixer e escopos
 - Áudio: `meterInit()` (no `initAudio`) liga ao `master` um ganho que espalha mono pra estéreo (`channelInterpretation:'speakers'`, senão o R mede silêncio), um splitter com analisadores L/R e um ramo com ponderação K (highshelf 1681 Hz +4 dB, highpass 38 Hz) pro LUFS curto (3 s, `-0.691+10·log10(ΣmsL+msR)`). `tapClip(id,node)` põe um analisador em cada clipe (depois do efeito de voz, refeito no `ensureFx`). `ball()` faz a balística (sobe na hora, desce 24 dB/s, pico fica 1,5 s); `MT.clip` acende em ≥ −0,1 dB.
 - `meterTick` (rAF sempre): desenha `#vuM` na barra do play, as tiras do Mixer aberto e chama os escopos (~10/s, só se o preview mudou: `drawN` conta os `draw()`).
