@@ -1,7 +1,7 @@
 {
   "name": "recorte",
   "productName": "Recorte",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Recorte: editor de vídeo com a qualidade da Adobe e a facilidade do CapCut",
   "main": "main.js",
   "scripts": {
