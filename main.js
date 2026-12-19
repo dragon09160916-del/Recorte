@@ -569,7 +569,8 @@ const JSON_MODES = [g => ({ ...g, responseFormat: { text: { mimeType: 'applicati
 ipcMain.handle('ai-gen', async (_e, o) => {
   const c = aiLoad(); if (!c.key) return { ok: false, err: 'Coloque sua chave do Gemini primeiro.', nokey: true };
   const model = c.model || 'gemini-flash-latest';
-  const base = { contents: [{ role: 'user', parts: [{ text: String(o.prompt || '').slice(0, 900000) }] }] };
+  const hist = (Array.isArray(o.history) ? o.history : []).slice(-12).map(h => ({ role: h.role === 'model' ? 'model' : 'user', parts: [{ text: String(h.text || '').slice(0, 20000) }] }));
+  const base = { contents: [...hist, { role: 'user', parts: [{ text: String(o.prompt || '').slice(0, 900000) }] }] };
   if (o.system) base.systemInstruction = { parts: [{ text: String(o.system) }] };
   const gc = { temperature: o.temp ?? 0.4 };
   for (let tries = 0; tries < 6; tries++) {

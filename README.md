@@ -99,6 +99,7 @@ O botão **✨ IA** usa o Gemini do Google com a **chave de cada pessoa** (grát
 - **Melhores momentos:** acha os trechos bons pra Shorts, Reels e TikTok e cria um projeto com cada um, já em 9:16 se você quiser.
 - **Título, descrição e hashtags**, e os capítulos do YouTube.
 - **Traduzir legendas** pra outra língua, mantendo os tempos (ou salvando um .srt).
+- **Assistente que edita:** um chat no canto da tela. Você escreve “corta os silêncios”, “tira a parte em que falo do preço” ou “legenda amarela”, e ele mexe no projeto. Um Ctrl+Z desfaz o pedido inteiro.
 
 ## Recuperação de projeto
 

@@ -191,6 +191,16 @@ window.AJUDA = [
 <li>Tudo é criado pelo próprio Recorte, sem direitos autorais: pode usar até em vídeo monetizado.</li>
 </ul>`, go: ['Abrir a biblioteca', 'snd'] },
 
+  { id: 'assistente', cat: 'IA', t: 'Assistente que edita', b: `
+<ul>
+<li>Em <b>✨ IA → 💬 Assistente que edita</b> abre um chat no canto da tela. Escreva o que quer e ele mexe no projeto enquanto você vê.</li>
+<li>Exemplos: “corta os silêncios”, “tira a parte em que eu falo do preço”, “deixa a legenda amarela e maior”, “põe transição suave entre os clipes”, “abaixa a música quando eu falo”, “deixa as cores mais vivas”, “coloca o título ‘Minha viagem’ no começo”, “deixa o segundo vídeo 2x mais rápido”.</li>
+<li>Tudo o que ele faz num pedido sai com <b>um Ctrl+Z</b>, ou no botão <b>↩ Desfazer</b> da resposta. Embaixo da resposta aparece a lista do que mudou.</li>
+<li><b>Cortar silêncios</b> é feito pelo próprio Recorte, ouvindo o áudio da trilha principal: ele tira as pausas maiores que meio segundo e junta tudo, levando junto legendas, textos e marcadores.</li>
+<li>Pra entender “a parte em que eu falo de…”, ele precisa da <b>legenda</b> do vídeo. Sem legenda, ele sugere fazer a automática.</li>
+<li>Se ele não souber fazer algo, ele avisa em vez de inventar. Ele continua a conversa, então dá pra dizer “mais um pouco” ou “agora no outro vídeo”.</li>
+</ul>
+<p class="tip">Pro Gemini vai só texto: a lista dos clipes (nomes, tempos e ajustes) e as legendas. Nada de vídeo, áudio ou imagem.</p>`, go: ['Abrir o assistente', 'asst'] },
   { id: 'ia', cat: 'IA', t: 'IA com o Gemini (melhores momentos, títulos, tradução)', b: `
 <ul>
 <li>Clique em <b>✨ IA</b> lá em cima. Na primeira vez, ele pede uma <b>chave do Gemini</b>: é grátis (com limite por dia). Crie no <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> em <b>Create API key</b>, copie e cole no Recorte.</li>

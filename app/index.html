@@ -331,7 +331,15 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:5px;padding:1
 .ptr{margin-top:12px}.ptr summary{cursor:pointer;font-weight:700;padding:4px 0}.ptr .note{color:var(--mu);font-size:13px;margin:6px 0 8px}
 .vtag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;background:var(--pn2);border:1px solid var(--ln);margin-left:4px}.vtag.man{border-color:var(--ac);color:var(--ac)}
 #updBar.on{display:flex}
-.aiCards{display:grid;gap:8px}.aiCards button{display:grid;gap:3px;text-align:left;justify-items:start;justify-content:stretch;width:100%;padding:12px 14px;height:auto;white-space:normal}.aiCards button span{color:var(--mu);font-size:13px;font-weight:400}
+.aiCards{display:grid;gap:8px}.aiCards .aiMain{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 14%,var(--pn2))}
+#aiChat{position:fixed;right:16px;bottom:16px;z-index:55;width:min(400px,calc(100vw - 32px));height:min(560px,calc(100vh - 100px));display:none;flex-direction:column;background:var(--pn);border:1px solid var(--ln);border-radius:16px;box-shadow:0 16px 50px #0009;overflow:hidden}#aiChat.on{display:flex}
+#aiChat header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--ln)}#aiChat header small{color:var(--mu);flex:1}#aiChat header button{height:30px;min-height:0;padding:0 10px}
+#asLog{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}.asU{align-self:flex-end;background:var(--ac);color:#fff;padding:8px 12px;border-radius:14px 14px 4px 14px;max-width:85%;white-space:pre-wrap}
+.asB{align-self:flex-start;background:var(--pn2);border:1px solid var(--ln);padding:8px 12px;border-radius:14px 14px 14px 4px;max-width:92%;display:grid;gap:6px}.asB ul{margin:0;padding-left:4px;list-style:none;font-size:13px;color:var(--mu);display:grid;gap:2px}.asB button{justify-self:start;height:28px;min-height:0;padding:0 10px}.asB small{color:var(--mu)}
+.asDots{color:var(--mu);animation:asP 1.2s infinite}@keyframes asP{50%{opacity:.4}}
+#asChips{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 8px}#asChips button{height:auto;min-height:0;padding:5px 10px;border-radius:999px;font-size:13px}
+#asF{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--ln)}#asF textarea{flex:1;resize:none;min-height:0;height:44px;background:var(--pn2);border:1px solid var(--ln);border-radius:10px;padding:8px 10px;font:inherit;color:inherit}#asF button{width:48px;height:44px;min-height:0;padding:0}
+@media(max-width:600px){#aiChat{right:8px;left:8px;bottom:8px;width:auto;height:min(70vh,520px)}}.aiCards button{display:grid;gap:3px;text-align:left;justify-items:start;justify-content:stretch;width:100%;padding:12px 14px;height:auto;white-space:normal}.aiCards button span{color:var(--mu);font-size:13px;font-weight:400}
 .aiRow{display:grid;grid-template-columns:1fr 1fr;gap:8px}.aiRow label{display:grid;gap:4px}.aiSteps{margin:0 0 4px;padding-left:20px;display:grid;gap:4px}.aiSteps a{color:var(--ac)}
 .aiM{grid-template-columns:1fr}.aiM .a{flex-wrap:wrap}.aiList{display:grid;gap:6px}.aiList div{display:flex;gap:8px;align-items:center;background:var(--pn2);border:1px solid var(--ln);border-radius:10px;padding:6px 6px 6px 10px}.aiList span{flex:1}.aiList button,#box h3 [data-cp]{height:28px;min-height:0;padding:0 8px}
 .aiTags{color:var(--ac);word-break:break-word}.aiPre{white-space:pre-wrap;background:var(--pn2);border:1px solid var(--ln);border-radius:10px;padding:8px 10px;font:13px/1.5 ui-monospace,monospace;margin:0}#box h3{display:flex;align-items:center;gap:8px;margin:14px 0 6px;font-size:14px}.aiNo{background:var(--pn2);border:1px solid var(--ln);border-radius:12px;padding:12px}#updBar p{margin:0;flex:1 1 200px;font-size:13px;color:var(--tx,#fff)}#updBar p small{display:block;color:var(--mu);margin-top:2px}
@@ -624,12 +632,12 @@ function commit(fn){const s=snap();fn();push(s);all()}
 function restore(s){const o=JSON.parse(s);pause();clips=o.clips;P.cap=o.cap||P.cap;P.tracks=o.tracks||P.tracks;P.marks=o.marks||[];setAspect(o.aspect);if(sel&&!byId(sel))sel=null;if(selTrack!=null&&!P.tracks[selTrack])selTrack=null;for(const id in els)if(!byId(id))els[id].pause();all();dirty()}
 function undo(){if(!undoS.length)return;redoS.push(snap());restore(undoS.pop());btns()}
 function redo(){if(!redoS.length)return;undoS.push(snap());restore(redoS.pop());btns()}
-function btns(){$('#undo').disabled=!undoS.length;$('#redo').disabled=!redoS.length;const c=byId(sel),n=selIds().length;$('#del').disabled=$('#dup').disabled=$('#rdel').disabled=!n;$('#sepA').disabled=!(c&&c.kind==='video'&&!(c.aSep&&byId(c.aSep)));$('#keyB').disabled=!c||c.kind==='audio'||c.kind==='cap';$('#split').disabled=!clipToSplit()}
+function btns(){asHook&&asHook();$('#undo').disabled=!undoS.length;$('#redo').disabled=!redoS.length;const c=byId(sel),n=selIds().length;$('#del').disabled=$('#dup').disabled=$('#rdel').disabled=!n;$('#sepA').disabled=!(c&&c.kind==='video'&&!(c.aSep&&byId(c.aSep)));$('#keyB').disabled=!c||c.kind==='audio'||c.kind==='cap';$('#split').disabled=!clipToSplit()}
 
 const req=r=>new Promise((a,b)=>{r.onsuccess=()=>a(r.result);r.onerror=()=>b(r.error)});
 const store=(s,m='readonly')=>idb.transaction(s,m).objectStore(s);
 function openDB(){return new Promise((res,rej)=>{try{const r=indexedDB.open('recorte',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('projects'))d.createObjectStore('projects',{keyPath:'id'});for(const n of['blobs','versions'])if(!d.objectStoreNames.contains(n))d.createObjectStore(n)};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
-let asT=0,XALPHA=false,aiStop=null;// aiStop: o ▶ Ver dos melhores momentos para sozinho no fim do trecho// XALPHA: exportando com fundo transparente
+let asT=0,XALPHA=false,aiStop=null,asHook=null;// aiStop: o ▶ Ver dos melhores momentos para sozinho no fim do trecho// XALPHA: exportando com fundo transparente
 const VER={ch:false,t:Date.now(),last:'',every:180000};// versões (recuperação de projeto)
 const status=s=>$('#status').textContent=s;
 function dirty(){VER.ch=true;if(!idb)return;status('Salvando…');clearTimeout(asT);asT=setTimeout(saveNow,1200)}
@@ -1647,15 +1655,17 @@ async function aiModal(view){
   if(!(N&&N.aiGen)){box.innerHTML=`<h2>✨ IA</h2><p>As funções de IA funcionam no Recorte instalado no computador.</p><div class="btns"><button id="xC">Fechar</button></div>`;ovl.classList.add('on');$('#xC').onclick=closeBox;return}
   try{AI.st=await N.aiStatus()}catch(e){AI.st={has:false}}
   if(!AI.st.has||view==='key')return aiKeyView();
+  if(view==='chat'){closeBox();return asPanel()}
   if(view==='best')return aiBestView();if(view==='meta')return aiMetaView();if(view==='tr')return aiTrView();
   box.innerHTML=`<h2>✨ IA <small class="note" style="font-weight:400">· Gemini</small></h2>
   <div class="aiCards">
+    <button data-aiv="chat" class="aiMain"><b>💬 Assistente que edita</b><span>Escreva o que quer (“corta os silêncios”, “legenda amarela”, “tira a parte do preço”) e ele mexe no projeto. Um Ctrl+Z desfaz.</span></button>
     <button data-aiv="best"><b>✂️ Melhores momentos</b><span>Acha os trechos mais fortes pra virar Short, Reels ou TikTok, e faz um projeto com cada um.</span></button>
     <button data-aiv="meta"><b>📝 Título, descrição e hashtags</b><span>Escreve opções de título, a descrição e as hashtags. No YouTube, também os capítulos.</span></button>
     <button data-aiv="tr"><b>🌎 Traduzir legendas</b><span>Passa as legendas pra outra língua, mantendo o tempo de cada uma.</span></button>
     <button data-aiv="key"><b>⚙️ Chave e modelo</b><span>Conectado · chave terminando em ${esc(AI.st.tail)} · ${esc(AI.st.model)}</span></button>
   </div>
-  <p class="note">O Recorte manda pro Gemini só o texto das legendas (com os tempos) e o nome do projeto. Nada de vídeo, áudio ou imagem.</p>${aiFoot(false)}`;
+  <p class="note">O Recorte manda pro Gemini só texto: as legendas com os tempos, o nome do projeto e, no assistente, a lista dos clipes (nomes, tempos e ajustes). Nada de vídeo, áudio ou imagem.</p>${aiFoot(false)}`;
   ovl.classList.add('on');aiWire();box.querySelectorAll('[data-aiv]').forEach(b=>b.onclick=()=>aiModal(b.dataset.aiv));
 }
 function aiKeyView(){
@@ -1769,6 +1779,152 @@ function aiTrView(){
       else{commit(()=>{C.forEach((c,i)=>{const x=byId(c.id);if(x&&out[i])x.text=out[i]})});$('#atMsg').textContent=`Pronto! ${C.length} legendas em ${lang}. Ctrl+Z desfaz.`;toast('Legendas traduzidas 🌎')}
     }catch(e){$('#atMsg').textContent='❌ '+e.message}finally{const b=$('#atGo');b&&(b.disabled=false)}};
 }
+/* ---------- assistente que edita (Gemini) ----------
+   O Gemini nunca mexe no projeto: ele devolve uma lista de AÇÕES em JSON, o Recorte confere e aplica
+   tudo num passo só de desfazer. Pra ele saber do que está falando, mandamos um resumo do projeto
+   (trilhas, clipes com nome e tempo, legenda e o texto falado). */
+const AS={open:false,hist:[],map:{},busy:false};
+asHook=()=>{if(AS.open&&!AS.busy)asLog()};// desfazer/refazer atualiza os botões ↩ do chat
+function asMap(){const m={},r={};let i=0;for(const c of clips.filter(c=>c.kind!=='cap').sort((a,b)=>a.track-b.track||a.start-b.start)){const k='c'+(++i);m[k]=c.id;r[c.id]=k}AS.map=m;return r}
+function asContext(){
+  const r=asMap(),T=total(),mi=mainIdx(),f=x=>(+x).toFixed(1);
+  const L=[`Projeto "${P.name}" · formato ${aspect} · duração ${f(T)} s · cursor em ${f(t)} s · selecionados: ${selIds().map(id=>r[id]).join(', ')||'nenhum'}`,'Trilhas (de cima pra baixo):'];
+  P.tracks.forEach((x,i)=>L.push(`  trilha ${i}: ${({L:'legendas',T:'textos/elementos',V:'vídeo',A:'áudio'})[x.k]}${i===mi?' (principal)':''} "${x.n}"${x.hide?' (escondida)':''}${x.mute?' (muda)':''}${x.vol!=null&&x.vol!==1?` vol ${Math.round(x.vol*100)}%`:''}`));
+  L.push('Clipes:');
+  for(const c of[...clips].filter(c=>c.kind!=='cap').sort((a,b)=>a.track-b.track||a.start-b.start)){
+    const nm=c.kind==='text'?JSON.stringify(c.text.slice(0,60)):c.kind==='shape'?c.sh:JSON.stringify((c.name||mOf(c)?.name||'').slice(0,50));
+    const ex=[];if(isMed(c)){if(c.speed!==1)ex.push(`vel ${c.speed}x`);ex.push(`vol ${Math.round(c.vol*100)}%`);if(c.duck)ex.push('abaixa na fala')}
+    if(c.filt&&c.filt!=='none')ex.push('cor '+c.filt);if(c.br!==100||c.ct!==100||c.sat!==100)ex.push(`br ${c.br} ct ${c.ct} sat ${c.sat}`);if(c.tr&&c.tr!=='none')ex.push('transição '+c.tr);if(c.fi||c.fo)ex.push(`fade ${c.fi}/${c.fo}`);
+    if(c.kind==='text')ex.push(`cor ${c.color} tam ${c.size} fonte ${c.font}${c.anim!=='none'?' anim '+c.anim:''}`);
+    L.push(`  ${r[c.id]} ${c.kind} trilha ${c.track} ${f(c.start)}–${f(c.start+c.dur)} s ${nm}${ex.length?' · '+ex.join(', '):''}`)}
+  const C=caps();L.push(`Legenda: ${C.length} legendas · estilo ${P.cap.st} · tamanho ${P.cap.size} · posição y ${P.cap.y} · destaque ${P.cap.hl}${P.cap.upper?' · maiúsculas':''}${P.cap.font?' · fonte '+P.cap.font:''}`);
+  if(C.length){let tr='Texto falado [início-fim]:\n';for(const c of C){const l=`[${f(c.start)}-${f(c.start+c.dur)}] ${c.text.replace(/\s+/g,' ')}\n`;if(tr.length+l.length>40000){tr+='(…)\n';break}tr+=l}L.push(tr)}
+  else L.push('Sem legenda: você não sabe o que é falado. Se precisar, sugira fazer a legenda automática (ação abrir legendas).');
+  return L.join('\n');
+}
+const AS_SYS=`Você é o assistente do Recorte, um editor de vídeo. A pessoa pede mudanças em português e você responde SÓ com JSON:
+{"resposta":"frase curta e simpática dizendo o que fez (ou perguntando, se o pedido estiver confuso)","acoes":[ ... ]}
+Use só as ações abaixo. Tempos em segundos. "alvo" pode ser: "selecionado", "cursor" (o que está sob o cursor), "videos" (vídeos e fotos da trilha principal), "audios", "musica" (clipes de áudio), "textos", "todos", ou uma lista de ids ["c3","c5"].
+- {"acao":"cortar_silencios","min":0.6,"margem":0.15}  tira as pausas sem fala da trilha principal e junta tudo (min = pausa mínima)
+- {"acao":"remover_trecho","inicio":10,"fim":15}  apaga esse pedaço do vídeo em todas as trilhas e junta
+- {"acao":"dividir","tempo":12.5}
+- {"acao":"apagar","alvo":...,"fechar_buraco":true}
+- {"acao":"mover","alvo":...,"inicio":3}
+- {"acao":"velocidade","alvo":...,"valor":1.5}  de 0.1 a 10
+- {"acao":"volume","alvo":...,"valor":80}  em %, de 0 a 200
+- {"acao":"abaixar_musica","ligado":true,"quanto":25}  a música abaixa pra 'quanto'% quando tem fala
+- {"acao":"transicao","alvo":"videos","tipo":"dis","duracao":0.6}  tipos: ${Object.keys(TRN).join(', ')}
+- {"acao":"cor","alvo":...,"preset":"cine","brilho":100,"contraste":110,"saturacao":120,"temperatura":0}  presets: ${Object.keys(PRE).join(', ')}; brilho/contraste/saturação em % (100 = normal); temperatura de -100 (frio) a 100 (quente). Mande só o que mudar.
+- {"acao":"fade","alvo":...,"entrada":0.5,"saida":1}
+- {"acao":"texto","texto":"Olá","inicio":0,"duracao":3,"x":0,"y":-30,"tamanho":9,"cor":"#ffffff","fonte":"Manrope","animacao":"pop","caixa":false}  x/y de -50 a 50 (0 = centro, y negativo = em cima); fontes: ${FONTS.map(f=>f[0]).join(', ')}; animações: none, pop, sobe, digita
+- {"acao":"editar_texto","alvo":...,"texto":"...","cor":"#ffd23f","tamanho":10,"fonte":"Impact","y":30}  mande só o que mudar
+- {"acao":"estilo_legenda","estilo":"tiktok","destaque":"#ffd23f","tamanho":6.5,"y":30,"maiusculas":false,"fonte":"Impact"}  estilos: ${Object.keys(CST).join(', ')}; y de -50 a 50; mande só o que mudar
+- {"acao":"formato","aspecto":"9:16"}  ${Object.keys(ASP).join(', ')}
+- {"acao":"marcador","tempo":5}
+- {"acao":"ir_para","tempo":5}
+- {"acao":"abrir","tela":"legendas"}  telas: legendas (fazer legenda automática), musicas, exportar, reenquadrar, mixer
+Regras: não invente ids nem tempos fora do vídeo. Pra achar uma parte pelo que foi falado, use os tempos do texto falado. Se o pedido não der pra fazer com essas ações, explique em "resposta" e deixe "acoes" vazio. Se faltar informação importante, pergunte em vez de chutar. Nada de markdown.`;
+function asTargets(a){
+  const v=a==null?'selecionado':a,mi=mainIdx();
+  if(Array.isArray(v))return v.map(k=>byId(AS.map[k]||k)).filter(Boolean);
+  const S={selecionado:()=>selIds().map(byId).filter(Boolean),cursor:()=>clips.filter(c=>c.kind!=='cap'&&t>=c.start&&t<c.start+c.dur),videos:()=>clips.filter(c=>(c.kind==='video'||c.kind==='image')&&c.track===mi),
+    audios:()=>clips.filter(c=>c.kind==='audio'),musica:()=>clips.filter(c=>c.kind==='audio'),textos:()=>clips.filter(c=>c.kind==='text'),todos:()=>clips.filter(c=>c.kind!=='cap')}[v];
+  if(S)return S();const one=byId(AS.map[v]||v);return one?[one]:[];
+}
+// apaga [a,b] da timeline inteira e puxa o resto (mídia é cortada; texto, legenda e foto só encolhem)
+function removeRange(a,b){
+  const d=b-a;if(!(d>.02))return 0;const mp=x=>x<=a?x:x>=b?x-d:a;
+  for(const c of[...clips]){const e=c.start+c.dur;
+    if(e<=a+.001)continue;
+    if(c.start>=b-.001){c.start=+(c.start-d).toFixed(3);continue}
+    if(!isMed(c)){const s0=mp(c.start),e0=mp(e);if(e0-s0<.1){clips=clips.filter(x=>x!==c);dropEl(c.id)}else{c.start=+s0.toFixed(3);c.dur=+(e0-s0).toFixed(3)}continue}
+    if(c.start>=a-.001&&e<=b+.001){clips=clips.filter(x=>x!==c);dropEl(c.id);continue}
+    if(c.start<a&&e>b){const mid=splitAt(c,a),r=splitAt(mid,b);clips=clips.filter(x=>x!==mid);r.start=+(r.start-d).toFixed(3);continue}
+    if(c.start<a){const r=splitAt(c,a);clips=clips.filter(x=>x!==r);continue}
+    const r=splitAt(c,b);clips=clips.filter(x=>x!==c);dropEl(c.id);r.start=+a.toFixed(3);
+  }
+  for(const c of[...clips])if(isMed(c)&&c.dur<.06){clips=clips.filter(x=>x!==c);dropEl(c.id)}// sem pedacinhos
+  P.marks=P.marks.filter(m=>m<a||m>=b).map(m=>m>=b?+(m-d).toFixed(3):m);if(t>b)t-=d;else if(t>a)t=a;
+  return d;
+}
+// pausas sem fala na trilha principal (em tempo da timeline). O limiar se ajusta ao volume da fala.
+async function findSilences(minS,margin,thrDb){
+  const mi=mainIdx();let src0=clips.filter(c=>c.track===mi&&isMed(c)&&c.ramp==='none');
+  if(!src0.some(c=>mOf(c)&&!mOf(c).missing))src0=clips.filter(c=>c.kind==='audio'&&c.ramp==='none');
+  const out=[];
+  for(const c of src0){const m=mOf(c);if(!m||m.missing)continue;const buf=await decodeFor(m);if(!buf)continue;
+    const sr=buf.sampleRate,W=Math.round(sr*.02),ch=[...Array(buf.numberOfChannels)].map((_,i)=>buf.getChannelData(i));
+    const s0=Math.max(0,Math.floor(c.inP*sr)),s1=Math.min(buf.length,Math.floor(src(c,c.dur)*sr)),R=[];
+    for(let p=s0;p+W<=s1;p+=W){let q=0;for(const x of ch)for(let i=p;i<p+W;i+=2)q+=x[i]*x[i];R.push(Math.sqrt(q/(W/2*ch.length)))}
+    if(!R.length)continue;const so=[...R].sort((x,y)=>x-y),p95=so[Math.floor(so.length*.95)]||0;
+    const thr=thrDb!=null?Math.pow(10,thrDb/20):clamp(p95*.06,.002,.05),wd=W/sr,toTL=s=>c.start+(s-c.inP)/c.speed;
+    let i=0;while(i<R.length){if(R[i]>=thr){i++;continue}let j=i;while(j<R.length&&R[j]<thr)j++;
+      const a=c.inP+i*wd,b=c.inP+j*wd;if((b-a)/c.speed>=minS){const A=i?toTL(a)+margin:c.start,B=j<R.length?toTL(b)-margin:c.start+c.dur;if(B-A>.05)out.push([A,B])}i=j}}
+  return out.sort((x,y)=>x[0]-y[0]);
+}
+const clampN=(v,a,b,d)=>{v=+v;return Number.isFinite(v)?clamp(v,a,b):d};
+const hexOk=v=>/^#[0-9a-f]{6}$/i.test(String(v||''))?String(v).toLowerCase():null;
+async function asRun(a){
+  const T=total(),tm=x=>clampN(x,0,Math.max(T,.1),0),n=(x,d)=>x==null?d:x;
+  switch(a.acao){
+    case'cortar_silencios':{const S=await findSilences(clampN(a.min,.2,5,.6),clampN(a.margem,0,.5,.15),a.limiar!=null?clampN(a.limiar,-70,-10,-40):null);if(!S.length)return'Não achei pausas pra cortar.';
+      let tot=0;for(const[x,y]of[...S].reverse())tot+=removeRange(x,y);return`Cortei ${S.length} pausa${S.length>1?'s':''} (o vídeo ficou ${tot.toFixed(1)} s mais curto).`}
+    case'remover_trecho':{const x=tm(a.inicio),y=tm(a.fim);if(!(y-x>.05))throw new Error('trecho inválido');removeRange(x,y);return`Tirei o trecho de ${mmss(x)} a ${mmss(y)}.`}
+    case'dividir':{const x=tm(a.tempo),C=clips.filter(c=>c.kind!=='cap'&&x>c.start+.05&&x<c.start+c.dur-.05);if(!C.length)return'Não tinha clipe pra dividir nesse ponto.';C.forEach(c=>splitAt(c,x));return`Dividi em ${mmss(x)}.`}
+    case'apagar':{const C=asTargets(a.alvo);if(!C.length)throw new Error('não achei os clipes');if(a.fechar_buraco)for(const c of[...C].sort((p,q)=>q.start-p.start))if(byId(c.id))removeRange(c.start,c.start+c.dur);else{}
+      if(!a.fechar_buraco){const ids=new Set(C.map(c=>c.id));clips=clips.filter(c=>!ids.has(c.id));ids.forEach(dropEl)}setSelection([]);return`Apaguei ${C.length} clipe${C.length>1?'s':''}.`}
+    case'mover':{const C=asTargets(a.alvo);if(!C.length)throw new Error('não achei os clipes');const d=tm(a.inicio)-Math.min(...C.map(c=>c.start));C.forEach(c=>c.start=+Math.max(0,c.start+d).toFixed(3));return`Movi ${C.length} clipe${C.length>1?'s':''}.`}
+    case'velocidade':{const C=asTargets(a.alvo).filter(isMed);if(!C.length)throw new Error('velocidade só vale pra vídeo e áudio');const v=clampN(a.valor,.1,10,1);C.forEach(c=>{c.ramp='none';setSpeed(c,v)});return`Velocidade ${v}x em ${C.length} clipe${C.length>1?'s':''}.`}
+    case'volume':{const C=asTargets(a.alvo).filter(isMed);if(!C.length)throw new Error('não achei vídeo ou áudio pra mudar o volume');const v=clampN(a.valor,0,200,100);C.forEach(c=>c.vol=+(v/100).toFixed(2));return`Volume em ${v}% (${C.length} clipe${C.length>1?'s':''}).`}
+    case'abaixar_musica':{const C=clips.filter(c=>c.kind==='audio');if(!C.length)throw new Error('não tem música no projeto');const on=a.ligado!==false,q=clampN(a.quanto,0,90,25);C.forEach(c=>{c.duck=on;c.duckA=+(q/100).toFixed(2)});return on?`A música agora abaixa pra ${q}% quando tem fala.`:'A música não abaixa mais na fala.'}
+    case'transicao':{const tp=TRN[a.tipo]?a.tipo:'dis',d=clampN(a.duracao,.1,3,.6);let C=asTargets(a.alvo||'videos');const mi=mainIdx();const first=Math.min(...clips.filter(c=>c.track===mi).map(c=>c.start));C=C.filter(c=>!(c.track===mi&&c.start<=first+.01));if(!C.length)throw new Error('precisa de pelo menos 2 clipes na trilha principal');C.forEach(c=>{c.tr=tp;c.trd=d});return`Transição “${TRN[tp]}” em ${C.length} corte${C.length>1?'s':''}.`}
+    case'cor':{const C=asTargets(a.alvo).filter(c=>c.kind==='video'||c.kind==='image');if(!C.length)throw new Error('cor só vale pra vídeo e foto');C.forEach(c=>{if(a.preset&&PRE[a.preset])c.filt=a.preset;if(a.brilho!=null)c.br=clampN(a.brilho,0,200,100);if(a.contraste!=null)c.ct=clampN(a.contraste,0,200,100);if(a.saturacao!=null)c.sat=clampN(a.saturacao,0,300,100);if(a.temperatura!=null)c.temp=clampN(a.temperatura,-100,100,0)});return`Mudei a cor de ${C.length} clipe${C.length>1?'s':''}${a.preset&&PRE[a.preset]?` (${PRE[a.preset][0]})`:''}.`}
+    case'fade':{const C=asTargets(a.alvo);if(!C.length)throw new Error('não achei os clipes');C.forEach(c=>{if(a.entrada!=null)c.fi=clampN(a.entrada,0,Math.min(5,c.dur/2),0);if(a.saida!=null)c.fo=clampN(a.saida,0,Math.min(5,c.dur/2),0)});return`Fade em ${C.length} clipe${C.length>1?'s':''}.`}
+    case'texto':{const tx=String(a.texto||'').slice(0,300);if(!tx)throw new Error('faltou o texto');const st=tm(n(a.inicio,t)),c=mk('text',{text:tx,start:st,dur:clampN(a.duracao,.3,600,3),x:clampN(a.x,-50,50,0),y:clampN(a.y,-50,50,0),size:clampN(a.tamanho,2,40,9),color:hexOk(a.cor)||'#ffffff',font:FONTS.some(f=>f[0]===a.fonte)?a.fonte:'Manrope',anim:['none','pop','sobe','digita'].includes(a.animacao)?a.animacao:'pop',box:!!a.caixa});c.track=free('text',c.start,c.start+c.dur);clips.push(c);sel=c.id;return`Coloquei o texto “${tx.slice(0,40)}” em ${mmss(st)}.`}
+    case'editar_texto':{const C=asTargets(a.alvo).filter(c=>c.kind==='text');if(!C.length)throw new Error('não achei o texto');C.forEach(c=>{if(a.texto!=null)c.text=String(a.texto).slice(0,300);const h=hexOk(a.cor);if(h)c.color=h;if(a.tamanho!=null)c.size=clampN(a.tamanho,2,40,c.size);if(FONTS.some(f=>f[0]===a.fonte))c.font=a.fonte;if(a.x!=null)c.x=clampN(a.x,-50,50,0);if(a.y!=null)c.y=clampN(a.y,-50,50,0);if(['none','pop','sobe','digita'].includes(a.animacao))c.anim=a.animacao;if(a.caixa!=null)c.box=!!a.caixa});return`Mudei ${C.length} texto${C.length>1?'s':''}.`}
+    case'estilo_legenda':{const k=P.cap;if(CST[a.estilo])k.st=a.estilo;const h=hexOk(a.destaque);if(h)k.hl=h;if(a.tamanho!=null)k.size=clampN(a.tamanho,2,15,k.size);if(a.y!=null)k.y=clampN(a.y,-50,50,k.y);if(a.maiusculas!=null)k.upper=!!a.maiusculas;if(a.fonte!==undefined)k.font=FONTS.some(f=>f[0]===a.fonte)?a.fonte:'';return'Mudei o estilo das legendas.'}
+    case'formato':{if(!ASP[a.aspecto])throw new Error('formato desconhecido');setAspect(a.aspecto);return`Formato ${a.aspecto}.`}
+    case'marcador':{const x=+tm(a.tempo).toFixed(3);if(!P.marks.some(m=>Math.abs(m-x)<.05)){P.marks.push(x);P.marks.sort((p,q)=>p-q)}return`Marcador em ${mmss(x)}.`}
+    case'ir_para':{t=tm(a.tempo);return`Cursor em ${mmss(t)}.`}
+    case'abrir':{AS.after=a.tela;return null}
+    default:throw new Error(`não sei fazer “${a.acao}”`)}
+}
+const AS_OPEN={legendas:()=>capModal(),musicas:()=>$('#sndBtn').click(),exportar:()=>$('#expBtn').click(),reenquadrar:()=>{const b=[...document.querySelectorAll('button')].find(x=>/Reenquadrar/.test(x.textContent));b&&b.click()},mixer:()=>mixModal()};
+function asPanel(){
+  let p=$('#aiChat');if(!p){p=document.createElement('div');p.id='aiChat';p.setAttribute('role','dialog');p.setAttribute('aria-label','Assistente de edição');document.body.appendChild(p);
+    p.innerHTML=`<header><b>💬 Assistente</b><small>Gemini</small><button id="asClr" title="Começar conversa nova">Limpar</button><button id="asX" aria-label="Fechar">✕</button></header><div id="asLog" aria-live="polite"></div>
+      <div id="asChips">${['Corta os silêncios','Deixa a legenda amarela e maior','Põe transição suave entre os clipes','Abaixa a música quando eu falo','Deixa as cores mais vivas','Coloca um título no começo'].map(s=>`<button>${s}</button>`).join('')}</div>
+      <form id="asF"><textarea id="asIn" rows="2" placeholder="Pede uma mudança…"></textarea><button class="pri" id="asGo" aria-label="Enviar">➤</button></form>`;
+    $('#asX').onclick=()=>{p.classList.remove('on');AS.open=false};$('#asClr').onclick=()=>{AS.hist=[];asLog()};
+    $('#asChips').onclick=e=>{const b=e.target.closest('button');if(b)asSend(b.textContent)};
+    $('#asF').onsubmit=e=>{e.preventDefault();asSend($('#asIn').value)};
+    $('#asIn').onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();asSend($('#asIn').value)}};
+    $('#asIn').onkeyup=e=>e.stopPropagation();
+    $('#asLog').onclick=e=>{const b=e.target.closest('[data-asu]');if(!b)return;const m=AS.hist[+b.dataset.asu];if(m&&undoS.length===m.mark){undo();m.undone=true;asLog();toast('Desfeito')}}}
+  p.classList.add('on');AS.open=true;asLog();setTimeout(()=>$('#asIn').focus(),50);
+}
+function asLog(){const L=$('#asLog');if(!L)return;
+  if(!AS.hist.length){L.innerHTML=`<p class="note">Fala o que quer mudar e eu mexo no projeto. Tudo que eu fizer num pedido sai com um Ctrl+Z (ou no botão ↩ Desfazer).</p>`;$('#asChips').style.display='';return}
+  $('#asChips').style.display='none';
+  L.innerHTML=AS.hist.map((m,i)=>m.role==='user'?`<div class="asU">${esc(m.text)}</div>`:`<div class="asB">${m.wait?'<span class="asDots">pensando…</span>':esc(m.say||'')}${m.done&&m.done.length?`<ul>${m.done.map(d=>`<li>${d.ok?'✓':'⚠️'} ${esc(d.t)}</li>`).join('')}</ul>`:''}${m.mark!=null&&!m.undone?`<button data-asu="${i}" ${undoS.length===m.mark?'':'disabled title="Você mexeu depois; use Ctrl+Z"'}>↩ Desfazer</button>`:''}${m.undone?'<small>desfeito</small>':''}</div>`).join('');
+  L.scrollTop=L.scrollHeight}
+async function asSend(txt){
+  txt=String(txt||'').trim();if(!txt||AS.busy)return;$('#asIn').value='';AS.busy=true;$('#asGo').disabled=true;pause();
+  const hist=AS.hist.filter(m=>!m.wait).slice(-10).map(m=>({role:m.role,text:m.role==='user'?m.text:JSON.stringify({resposta:m.say||''})}));
+  AS.hist.push({role:'user',text:txt});const me={role:'model',wait:true};AS.hist.push(me);asLog();
+  try{
+    const j=await aiAsk({json:true,temp:.2,system:AS_SYS,history:hist,prompt:`ESTADO ATUAL DO PROJETO:\n${asContext()}\n\nPEDIDO: ${txt}`});
+    const acts=(Array.isArray(j.acoes)?j.acoes:Array.isArray(j.actions)?j.actions:[]).filter(a=>a&&typeof a.acao==='string').slice(0,30);
+    me.say=String(j.resposta||j.response||'').slice(0,600);me.done=[];AS.after=null;
+    if(acts.length){const s=snap();let any=false;
+      for(const a of acts){try{const r=await asRun(a);if(r){me.done.push({ok:true,t:r});any=true}}catch(e){me.done.push({ok:false,t:`Não deu pra fazer “${a.acao}”: ${e.message}`})}}
+      if(any){push(s);me.mark=undoS.length}all();btns()}
+    if(!me.say)me.say=me.done.length?'Feito!':'Não entendi o que mudar. Pode explicar de outro jeito?';
+    if(AS.after&&AS_OPEN[AS.after]){const f=AS_OPEN[AS.after];AS.after=null;setTimeout(f,300)}
+  }catch(e){me.say='❌ '+e.message;if(e.nokey)setTimeout(()=>aiModal('key'),400)}
+  finally{me.wait=false;AS.busy=false;$('#asGo').disabled=false;asLog()}
+}
+
 $('#aiBtn').onclick=()=>aiModal();
 
 /* ---------- ajuste automático pra vertical (reenquadrar) ---------- */
@@ -1999,7 +2155,7 @@ function closeBox(){ovl.classList.remove('on');box.classList.remove('wide')}
 /* ---------- ajuda ---------- */
 let helpCur='inicio';
 const norm=x=>String(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const HELPGO={rf:()=>rfModal(),cap:()=>capModal(),'3d':()=>$('#b3dBtn').click(),snd:()=>sndModal(),exp:()=>$('#expBtn').click(),px:()=>pxModal(),ver:()=>verModal(),ia:()=>aiModal()};
+const HELPGO={rf:()=>rfModal(),cap:()=>capModal(),'3d':()=>$('#b3dBtn').click(),snd:()=>sndModal(),exp:()=>$('#expBtn').click(),px:()=>pxModal(),ver:()=>verModal(),ia:()=>aiModal(),asst:()=>aiModal('chat')};
 function helpModal(id){
   const A=window.AJUDA||[];if(!A.length)return;if(id&&A.some(x=>x.id===id))helpCur=id;
   try{localStorage['recorte:helpSeen']='1'}catch(e){}
