@@ -14,6 +14,7 @@ window.RECORTE_INFO = {
 
     { g: 'Inteligência artificial', n: 'Transformers.js (Hugging Face)', v: '4.3.2', l: 'Apache-2.0', u: 'https://github.com/huggingface/transformers.js', o: 'Roda os modelos de IA dentro do próprio PC.' },
     { g: 'Inteligência artificial', n: 'ONNX Runtime Web (Microsoft)', l: 'MIT', u: 'https://onnxruntime.ai', o: 'Motor que executa os modelos (vem dentro do Transformers.js).' },
+    { g: 'Inteligência artificial', n: 'Google Gemini (API)', l: 'Termos da API do Gemini', u: 'https://ai.google.dev/gemini-api/terms', o: 'Opcional. Melhores momentos, títulos e tradução de legendas, com a chave de cada pessoa.' },
     { g: 'Inteligência artificial', n: 'Whisper (OpenAI), versões ONNX da comunidade', l: 'MIT', u: 'https://github.com/openai/whisper', o: 'Legenda automática. Baixado do Hugging Face na primeira vez que você usa.' },
     { g: 'Inteligência artificial', n: 'MODNet', l: 'Apache-2.0', u: 'https://github.com/ZHKKKe/MODNet', o: 'Remover fundo sem tela verde. Baixado na primeira vez que você usa.' },
 

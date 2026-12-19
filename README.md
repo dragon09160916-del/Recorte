@@ -92,6 +92,14 @@ Formatos: **MP4 H.264** (padrão), **MP4 HEVC/H.265** (metade do tamanho), **MOV
 
 Selecione um vídeo, desenhe um retângulo em volta do que quer seguir e clique em **Rastrear**: o Recorte segue o alvo quadro a quadro (posição e, se quiser, tamanho). Depois é só usar **+ Texto grudado**, **+ Emoji grudado** ou **Grudar** um clipe que já está por cima: ele acompanha o caminho e continua editável.
 
+## IA com o Gemini (opcional)
+
+O botão **✨ IA** usa o Gemini do Google com a **chave de cada pessoa** (grátis, criada no [Google AI Studio](https://aistudio.google.com/apikey)). A chave fica criptografada no computador e nunca vai no projeto. Ela lê a legenda do vídeo e faz:
+
+- **Melhores momentos:** acha os trechos bons pra Shorts, Reels e TikTok e cria um projeto com cada um, já em 9:16 se você quiser.
+- **Título, descrição e hashtags**, e os capítulos do YouTube.
+- **Traduzir legendas** pra outra língua, mantendo os tempos (ou salvando um .srt).
+
 ## Recuperação de projeto
 
 Além de salvar sozinho, o Recorte guarda **versões anteriores** do projeto a cada 3 minutos de edição, numa pasta separada (`%APPDATA%\Recorte\versoes`). Em **Projetos → Versões anteriores** dá pra restaurar ou abrir uma cópia. Se o editor travar ou cair, ele recarrega e avisa o horário do último salvamento. Projetos excluídos vão pra uma **lixeira** por 30 dias, e mídias que mudaram de pasta são achadas com **🔍 Procurar numa pasta**.

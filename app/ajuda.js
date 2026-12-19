@@ -191,6 +191,17 @@ window.AJUDA = [
 <li>Tudo é criado pelo próprio Recorte, sem direitos autorais: pode usar até em vídeo monetizado.</li>
 </ul>`, go: ['Abrir a biblioteca', 'snd'] },
 
+  { id: 'ia', cat: 'IA', t: 'IA com o Gemini (melhores momentos, títulos, tradução)', b: `
+<ul>
+<li>Clique em <b>✨ IA</b> lá em cima. Na primeira vez, ele pede uma <b>chave do Gemini</b>: é grátis (com limite por dia). Crie no <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> em <b>Create API key</b>, copie e cole no Recorte.</li>
+<li>A IA entende o vídeo pelo que é <b>falado</b>, então o projeto precisa de legenda. Faça a <b>legenda automática</b> antes. Se não quiser legenda no vídeo final, esconda a trilha Legendas (👁).</li>
+<li><b>✂️ Melhores momentos:</b> escolha a duração e quantos trechos quer. Pra cada um: <b>▶ Ver</b> toca só o trecho, <b>📍 Marcar</b> põe o começo e o fim na régua, e <b>✂️ Virar projeto</b> cria um projeto novo só com ele (já em pé, 9:16, se quiser). O original não muda.</li>
+<li><b>📝 Título, descrição e hashtags:</b> escolha onde vai postar. No YouTube, em vídeos com mais de 1:30, também vêm os <b>capítulos</b> prontos pra colar na descrição.</li>
+<li><b>🌎 Traduzir legendas:</b> troca o texto das legendas (Ctrl+Z desfaz) ou só salva um .srt traduzido. O tempo de cada legenda não muda.</li>
+<li>Se der “limite grátis acabou”, espere um pouco ou até o dia seguinte. Em <b>Chave e modelo</b> dá pra trocar o modelo; o Flash é o que mais rende no plano grátis.</li>
+</ul>
+<p class="tip">🔒 Cada pessoa usa a própria chave. Ela fica criptografada no computador e nunca vai nos projetos nem no GitHub. O Recorte manda pro Gemini só o texto das legendas e o nome do projeto. No plano grátis, o Google pode usar isso pra melhorar os produtos dele.</p>`, go: ['Abrir a IA', 'ia'] },
+
   { id: 'exportar', cat: 'Exportar e desempenho', t: 'Exportar e presets', b: `
 <ul>
 <li>Clique em <b>Exportar</b> e escolha onde o vídeo vai: YouTube, Shorts, Reels/TikTok, Instagram, WhatsApp, Discord… O Recorte acerta formato, resolução e qualidade.</li>

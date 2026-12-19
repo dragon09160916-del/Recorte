@@ -39,6 +39,7 @@ header select{background:var(--pn2);border:1px solid var(--ln);border-radius:9px
 <header>
   <div class="logo" id="logoBtn" role="button" tabindex="0" title="Sobre o Recorte" style="cursor:pointer"><b></b>Recorte</div>
   <div class="pj"><input id="pname" aria-label="Nome do projeto" value="Projeto de exemplo"><span id="status"></span></div>
+  <button id="aiBtn" title="IA (Gemini)"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span class="hide-s">IA</span></button>
   <button id="helpBtn" title="Ajuda (F1)"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .8c0 1.7-2.5 2.2-2.5 3.8M12 17.2v.1"/></svg><span class="hide-s">Ajuda</span></button>
   <button id="projBtn" title="Projetos"><svg class="i" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="hide-s">Projetos</span></button>
   <select id="aspect" aria-label="Formato do vídeo">
@@ -308,6 +309,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:5px;padding:1
 .box label{display:grid;gap:4px;font-size:13px;color:var(--mu)}
 .box label.ck{display:flex;align-items:center;gap:8px}
 .box select{background:var(--pn2);border:1px solid var(--ln);border-radius:9px;height:40px;padding:0 8px;font-size:16px}
+.box input[type=password],.box input:not([type]){background:var(--pn2);border:1px solid var(--ln);border-radius:9px;height:40px;padding:0 10px;font-size:16px;color:inherit;width:100%}.box #amDe{min-height:110px}
 .box textarea{min-height:160px}
 .plist{display:grid;gap:8px}
 .pc{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--pn2);border:1px solid var(--ln);border-radius:10px;padding:6px}
@@ -328,7 +330,11 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:5px;padding:1
 .missb{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px;padding:8px 10px;border:1px solid #ff7a7a66;background:#ff7a7a14;border-radius:10px;font-size:13px}.missb span{flex:1 1 140px}
 .ptr{margin-top:12px}.ptr summary{cursor:pointer;font-weight:700;padding:4px 0}.ptr .note{color:var(--mu);font-size:13px;margin:6px 0 8px}
 .vtag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;background:var(--pn2);border:1px solid var(--ln);margin-left:4px}.vtag.man{border-color:var(--ac);color:var(--ac)}
-#updBar.on{display:flex}#updBar p{margin:0;flex:1 1 200px;font-size:13px;color:var(--tx,#fff)}#updBar p small{display:block;color:var(--mu);margin-top:2px}
+#updBar.on{display:flex}
+.aiCards{display:grid;gap:8px}.aiCards button{display:grid;gap:3px;text-align:left;justify-items:start;justify-content:stretch;width:100%;padding:12px 14px;height:auto;white-space:normal}.aiCards button span{color:var(--mu);font-size:13px;font-weight:400}
+.aiRow{display:grid;grid-template-columns:1fr 1fr;gap:8px}.aiRow label{display:grid;gap:4px}.aiSteps{margin:0 0 4px;padding-left:20px;display:grid;gap:4px}.aiSteps a{color:var(--ac)}
+.aiM{grid-template-columns:1fr}.aiM .a{flex-wrap:wrap}.aiList{display:grid;gap:6px}.aiList div{display:flex;gap:8px;align-items:center;background:var(--pn2);border:1px solid var(--ln);border-radius:10px;padding:6px 6px 6px 10px}.aiList span{flex:1}.aiList button,#box h3 [data-cp]{height:28px;min-height:0;padding:0 8px}
+.aiTags{color:var(--ac);word-break:break-word}.aiPre{white-space:pre-wrap;background:var(--pn2);border:1px solid var(--ln);border-radius:10px;padding:8px 10px;font:13px/1.5 ui-monospace,monospace;margin:0}#box h3{display:flex;align-items:center;gap:8px;margin:14px 0 6px;font-size:14px}.aiNo{background:var(--pn2);border:1px solid var(--ln);border-radius:12px;padding:12px}#updBar p{margin:0;flex:1 1 200px;font-size:13px;color:var(--tx,#fff)}#updBar p small{display:block;color:var(--mu);margin-top:2px}
 #updBar .bar{flex:1 1 100%;height:6px;border-radius:3px;background:var(--pn2);overflow:hidden}#updBar .bar i{display:block;height:100%;background:var(--ac);width:0}
 .about{display:grid;gap:14px;max-height:min(66vh,620px);overflow-y:auto;padding-right:4px}
 .about .hd{display:flex;gap:14px;align-items:center}.about .hd img{width:64px;height:64px;border-radius:16px}
@@ -623,7 +629,7 @@ function btns(){$('#undo').disabled=!undoS.length;$('#redo').disabled=!redoS.len
 const req=r=>new Promise((a,b)=>{r.onsuccess=()=>a(r.result);r.onerror=()=>b(r.error)});
 const store=(s,m='readonly')=>idb.transaction(s,m).objectStore(s);
 function openDB(){return new Promise((res,rej)=>{try{const r=indexedDB.open('recorte',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('projects'))d.createObjectStore('projects',{keyPath:'id'});for(const n of['blobs','versions'])if(!d.objectStoreNames.contains(n))d.createObjectStore(n)};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
-let asT=0,XALPHA=false;// XALPHA: exportando com fundo transparente
+let asT=0,XALPHA=false,aiStop=null;// aiStop: o ▶ Ver dos melhores momentos para sozinho no fim do trecho// XALPHA: exportando com fundo transparente
 const VER={ch:false,t:Date.now(),last:'',every:180000};// versões (recuperação de projeto)
 const status=s=>$('#status').textContent=s;
 function dirty(){VER.ch=true;if(!idb)return;status('Salvando…');clearTimeout(asT);asT=setTimeout(saveNow,1200)}
@@ -1084,7 +1090,7 @@ let lastUi=0;
 let offline=false;
 function loop(now){
   if(offline){requestAnimationFrame(loop);return}
-  if(playing){t=t0v+(now-t0)/1000;const T=total();if(t>=T&&!live){t=T;if(exporting)finishExport();else pause()}}
+  if(playing){t=t0v+(now-t0)/1000;const T=total();if(t>=T&&!live){t=T;if(exporting)finishExport();else pause()}else if(aiStop!=null&&t>=aiStop&&!exporting){aiStop=null;pause()}}
   if(live?.cur)live.cur.dur=Math.max(.2,t-live.cur.start);
   sync();draw();
   const ph=$('#ph');ph&&(ph.style.left=t*pps+'px');
@@ -1097,7 +1103,7 @@ function loop(now){
   requestAnimationFrame(loop);
 }
 function play(){initAudio();if(t>=total()-.02&&!live)t=0;if(!clips.length&&!live)return;playing=true;t0=performance.now();t0v=t;icon()}
-function pause(){playing=false;for(const id in els)els[id].pause();icon()}
+function pause(){playing=false;aiStop=null;for(const id in els)els[id].pause();icon()}
 function icon(){$('#playIco').innerHTML=playing?'<path d="M7 4h4v16H7zM14 4h4v16h-4z" fill="currentColor"/>':'<path d="M7 4v16l13-8z" fill="currentColor"/>';$('#play').setAttribute('aria-label',playing?'Pausar':'Reproduzir')}
 function setT(v){t=clamp(v,0,Math.max(total(),0));if(playing){t0=performance.now();t0v=t}btns()}
 $('#play').onclick=()=>playing?pause():play();
@@ -1620,6 +1626,151 @@ async function autoCaptions(){
   }catch(e){autoRun='';const m=String(e.message||e);autoMsg(/fetch|network|Failed to load|ERR_/i.test(m)?'Não consegui baixar o modelo. Confira a internet (ela só é necessária na primeira vez de cada modelo).':'Deu erro: '+m,0);console.error(e)}
   finally{autoRun='';const b=$('#aGo');b&&(b.disabled=false)}
 }
+/* ---------- IA (Gemini) ----------
+   A chave fica no processo principal (criptografada); aqui só pedimos e recebemos texto.
+   O que vai pro Gemini: o texto das legendas com os tempos e o nome do projeto. Nada de vídeo, áudio ou imagem. */
+const AI={st:null,busy:false};
+const AILANG={en:'inglês',es:'espanhol','pt-BR':'português do Brasil',fr:'francês',it:'italiano',de:'alemão',ja:'japonês',ko:'coreano','zh-CN':'chinês simplificado',ru:'russo',ar:'árabe',hi:'hindi'};
+function aiJSON(s){s=String(s||'').replace(/^\s*```(?:json)?/i,'').replace(/```\s*$/,'').trim();try{return JSON.parse(s)}catch(e){}
+  const i=s.search(/[\[{]/),j=Math.max(s.lastIndexOf('}'),s.lastIndexOf(']'));if(i>=0&&j>i){try{return JSON.parse(s.slice(i,j+1))}catch(e){}}return null}
+async function aiAsk(o){const r=await N.aiGen(o);if(!r.ok){const e=new Error(r.err);e.nokey=r.nokey;throw e}const j=o.json?aiJSON(r.text):r.text;if(o.json&&j==null)throw new Error('O Gemini respondeu num formato que não entendi. Tenta de novo.');return j}
+const mmss=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s/60)%60,ss=s%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(ss).padStart(2,'0')};
+function transcript(){const C=caps();if(!C.length)return null;return C.map(c=>`[${c.start.toFixed(1)}-${(c.start+c.dur).toFixed(1)}] ${c.text.replace(/\s+/g,' ')}`).join('\n')}
+function copyTxt(s){const f=()=>{const ta=document.createElement('textarea');ta.value=s;document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}ta.remove()};
+  try{navigator.clipboard.writeText(s).then(()=>toast('Copiado ✅'),()=>{f();toast('Copiado ✅')})}catch(e){f();toast('Copiado ✅')}}
+const aiFoot=(back=true)=>`<div class="btns">${back?'<button id="aiBack">← IA</button>':''}<button id="xC">Fechar</button></div>`;
+function aiWire(){$('#xC').onclick=closeBox;const b=$('#aiBack');b&&(b.onclick=()=>aiModal())}
+const noTr=()=>`<div class="aiNo"><p>A IA entende o vídeo pelo que é falado nele, e esse projeto ainda não tem legenda.</p><p class="note">Faça a legenda automática primeiro (ela roda no seu computador). Se não quiser legenda no vídeo final, depois é só esconder a trilha Legendas (👁).</p><div class="btns"><button class="pri" id="aiCap">Fazer legenda automática</button></div></div>`;
+function wireNoTr(){const b=$('#aiCap');b&&(b.onclick=capModal)}
+async function aiModal(view){
+  pause();
+  if(!(N&&N.aiGen)){box.innerHTML=`<h2>✨ IA</h2><p>As funções de IA funcionam no Recorte instalado no computador.</p><div class="btns"><button id="xC">Fechar</button></div>`;ovl.classList.add('on');$('#xC').onclick=closeBox;return}
+  try{AI.st=await N.aiStatus()}catch(e){AI.st={has:false}}
+  if(!AI.st.has||view==='key')return aiKeyView();
+  if(view==='best')return aiBestView();if(view==='meta')return aiMetaView();if(view==='tr')return aiTrView();
+  box.innerHTML=`<h2>✨ IA <small class="note" style="font-weight:400">· Gemini</small></h2>
+  <div class="aiCards">
+    <button data-aiv="best"><b>✂️ Melhores momentos</b><span>Acha os trechos mais fortes pra virar Short, Reels ou TikTok, e faz um projeto com cada um.</span></button>
+    <button data-aiv="meta"><b>📝 Título, descrição e hashtags</b><span>Escreve opções de título, a descrição e as hashtags. No YouTube, também os capítulos.</span></button>
+    <button data-aiv="tr"><b>🌎 Traduzir legendas</b><span>Passa as legendas pra outra língua, mantendo o tempo de cada uma.</span></button>
+    <button data-aiv="key"><b>⚙️ Chave e modelo</b><span>Conectado · chave terminando em ${esc(AI.st.tail)} · ${esc(AI.st.model)}</span></button>
+  </div>
+  <p class="note">O Recorte manda pro Gemini só o texto das legendas (com os tempos) e o nome do projeto. Nada de vídeo, áudio ou imagem.</p>${aiFoot(false)}`;
+  ovl.classList.add('on');aiWire();box.querySelectorAll('[data-aiv]').forEach(b=>b.onclick=()=>aiModal(b.dataset.aiv));
+}
+function aiKeyView(){
+  const s=AI.st||{};
+  box.innerHTML=`<h2>✨ IA · conectar o Gemini</h2>
+  ${s.has?`<p>✅ Conectado · chave terminando em <b>${esc(s.tail)}</b>.</p><label style="display:grid;gap:4px">Modelo<select id="aiM">${(s.models||[]).map(m=>`<option value="${esc(m.id)}" ${m.id===s.model?'selected':''}>${esc(m.name)}${m.id===s.model?' (em uso)':''}</option>`).join('')}</select></label><p class="note">O Recorte escolhe sozinho o Flash mais novo: é rápido e o que mais rende no plano grátis. Os “Pro” pensam mais, mas o limite grátis deles é bem menor.</p>`:
+  `<p>A IA do Recorte usa o Gemini, do Google, com a <b>sua própria chave</b>. Ela é grátis (com limite de uso por dia) e leva um minuto pra criar:</p>
+  <ol class="aiSteps"><li>Abra o <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> e entre com sua conta Google.</li><li>Clique em <b>Create API key</b> (Criar chave de API) e copie a chave.</li><li>Cole aqui embaixo e clique em Conectar.</li></ol>`}
+  <label style="display:grid;gap:4px">${s.has?'Trocar a chave':'Sua chave do Gemini'}<input id="aiK" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…"></label>
+  <div class="btns"><button class="pri" id="aiGo">${s.has?'Trocar chave':'Conectar'}</button>${s.has?'<button id="aiOff">Desconectar</button>':''}</div><p id="aiMsg"></p>
+  <p class="note">🔒 A chave fica guardada${s.enc===false?'':' criptografada'} neste computador e nunca vai junto com os projetos, os arquivos .recorte ou o GitHub. Cada pessoa usa a dela.<br>⚠️ No plano grátis, o Google pode usar o que você manda pra melhorar os produtos dele. Evite mandar coisa sigilosa.</p>
+  ${aiFoot(s.has)}`;
+  ovl.classList.add('on');aiWire();
+  const go=async()=>{const k=$('#aiK').value.trim();if(!k){$('#aiMsg').textContent='Cole a chave primeiro.';return}$('#aiGo').disabled=true;$('#aiMsg').textContent='Testando a chave…';
+    const r=await N.aiSetKey(k);$('#aiGo').disabled=false;if(!r.ok){$('#aiMsg').textContent='❌ '+r.err;return}toast('Gemini conectado ✨');aiModal()};
+  $('#aiGo').onclick=go;$('#aiK').onkeydown=e=>{if(e.key==='Enter')go()};
+  const m=$('#aiM');m&&(m.onchange=async()=>{await N.aiSetModel(m.value);toast('Modelo trocado');AI.st=await N.aiStatus()});
+  const off=$('#aiOff');off&&(off.onclick=async()=>{if(off.dataset.sure!=='1'){off.dataset.sure='1';off.textContent='Certeza?';return}await N.aiClear();toast('Chave apagada deste computador');aiModal()});
+}
+/* --- melhores momentos --- */
+function aiBestView(){
+  const tr=transcript();let o={};try{o=JSON.parse(localStorage['recorte:aibest']||'{}')}catch(e){}
+  box.innerHTML=`<h2>✂️ Melhores momentos</h2>${tr?`<p>O Gemini lê o que foi falado e escolhe os trechos que funcionam sozinhos: começo que prende, uma ideia completa e um final.</p>
+  <div class="aiRow"><label>Duração<select id="abD"><option value="15-30">15 a 30 s</option><option value="30-60">30 a 60 s</option><option value="60-90">60 a 90 s</option></select></label>
+  <label>Quantos<select id="abN"><option>3</option><option>5</option><option>8</option></select></label></div>
+  <label style="display:grid;gap:4px">Sobre o quê? (opcional)<input id="abQ" placeholder="ex.: as partes engraçadas, a dica principal…"></label>
+  <div class="btns"><button class="pri" id="abGo">Procurar momentos</button></div><p id="abMsg"></p><div id="abList" class="plist"></div>`:noTr()}${aiFoot()}`;
+  ovl.classList.add('on');aiWire();wireNoTr();if(!tr)return;
+  $('#abD').value=o.d||'30-60';$('#abN').value=String(o.n||3);
+  $('#abGo').onclick=async()=>{const[d0,d1]=$('#abD').value.split('-').map(Number),n=+$('#abN').value,q=$('#abQ').value.trim();
+    try{localStorage['recorte:aibest']=JSON.stringify({d:$('#abD').value,n})}catch(e){}
+    $('#abGo').disabled=true;$('#abMsg').textContent='O Gemini está assistindo (lendo) o vídeo…';$('#abList').innerHTML='';
+    try{const T=total(),j=await aiAsk({json:true,temp:.5,system:'Você é um editor experiente de vídeos curtos (YouTube Shorts, Reels, TikTok). Responda só com JSON válido.',
+      prompt:`Vídeo: "${P.name}" (duração ${T.toFixed(1)} s). Transcrição com tempos em segundos [início-fim]:\n${tr}\n\nEscolha os ${n} melhores trechos de ${d0} a ${d1} segundos pra virar vídeo curto sozinho${q?`, com foco em: ${q}`:''}. Cada trecho precisa começar numa frase que prende e terminar numa ideia completa, sem cortar no meio de frase. Os trechos não podem se sobrepor. Use os tempos da transcrição.\nResponda neste formato: {"momentos":[{"inicio":12.3,"fim":45.6,"titulo":"título curto e chamativo","motivo":"por que esse trecho funciona, numa frase","nota":8}]} com nota de 1 a 10, na língua da fala.`});
+      const C=caps(),// começo/fim sempre numa frase inteira: a frase que contém o tempo pedido (ou a mais perto)
+        snapS=x=>{const h=C.find(c=>x>=c.start-.25&&x<c.start+c.dur);if(h)return h.start;let b=C[0];for(const c of C)if(Math.abs(c.start-x)<Math.abs(b.start-x))b=c;return b.start},
+        snapE=x=>{const h=C.find(c=>x>c.start&&x<=c.start+c.dur+.25);if(h)return h.start+h.dur;let b=C[0];for(const c of C)if(Math.abs(c.start+c.dur-x)<Math.abs(b.start+b.dur-x))b=c;return b.start+b.dur};
+      let L=(j.momentos||j.moments||(Array.isArray(j)?j:[])).map(m=>({a:snapS(clamp(+m.inicio||+m.start||0,0,T)),b:snapE(clamp(+m.fim||+m.end||0,0,T)),ti:String(m.titulo||m.title||'Momento').slice(0,90),why:String(m.motivo||m.reason||'').slice(0,240),nota:clamp(Math.round(+m.nota||+m.score||5),1,10)}))
+        .filter(m=>m.b-m.a>=Math.max(3,d0*.5)&&m.b-m.a<=d1*1.6).sort((x,y)=>y.nota-x.nota);
+      L=L.filter((m,i)=>!L.slice(0,i).some(x=>m.a<x.b-1&&m.b>x.a+1));
+      if(!L.length)throw new Error('O Gemini não achou trechos bons desse tamanho. Tenta outra duração.');
+      AI.best=L;$('#abMsg').textContent=`Achei ${L.length} momento${L.length>1?'s':''}:`;
+      $('#abList').innerHTML=L.map((m,i)=>`<div class="pc aiM"><div><b>${'⭐'.repeat(Math.max(1,Math.round(m.nota/2)))} ${esc(m.ti)}</b><small>${mmss(m.a)} → ${mmss(m.b)} · ${Math.round(m.b-m.a)} s${m.why?' · '+esc(m.why):''}</small></div>
+        <div class="a"><button data-abv="${i}">▶ Ver</button><button data-abm="${i}">📍 Marcar</button><button class="pri" data-abp="${i}">✂️ Virar projeto</button></div></div>`).join('')+`<label class="ck" style="margin-top:6px"><input type="checkbox" id="abV" ${aspect==='9:16'?'':'checked'}> Já deixar o projeto novo em pé (9:16)</label>`;
+      box.querySelectorAll('[data-abv]').forEach(b=>b.onclick=()=>{const m=L[+b.dataset.abv];closeBox();t=m.a;all();play();aiStop=m.b});
+      box.querySelectorAll('[data-abm]').forEach(b=>b.onclick=()=>{const m=L[+b.dataset.abm];commit(()=>{for(const x of[m.a,m.b])if(!P.marks.some(y=>Math.abs(y-x)<.05))P.marks.push(+x.toFixed(3));P.marks.sort((x,y)=>x-y)});toast('Marquei o começo e o fim na régua 📍')});
+      box.querySelectorAll('[data-abp]').forEach(b=>b.onclick=()=>{const m=L[+b.dataset.abp];aiClipProject(m.a,m.b,m.ti,$('#abV').checked)});
+    }catch(e){$('#abMsg').textContent='❌ '+e.message}finally{const b=$('#abGo');b&&(b.disabled=false)}};
+}
+// projeto novo só com o trecho [a,b], começando do zero (o original não muda)
+async function aiClipProject(a,b,title,vert){
+  await saveNow();await verSave('troca');const d=JSON.parse(JSON.stringify(pdata())),name=`${P.name} · ${title}`.slice(0,90);
+  await loadData({id:uid(),name,data:d});
+  for(const c of[...clips]){
+    if(c.start+c.dur<=a+.01||c.start>=b-.01){clips=clips.filter(x=>x!==c);continue}
+    let cur=c;if(cur.start<a-.01){const r=splitAt(cur,a);clips=clips.filter(x=>x!==cur);cur=r}
+    if(cur.start+cur.dur>b+.01){const r=splitAt(cur,b);clips=clips.filter(x=>x!==r)}
+  }
+  for(const c of clips)c.start=+Math.max(0,c.start-a).toFixed(3);
+  P.marks=P.marks.filter(m=>m>a+.05&&m<b-.05).map(m=>+(m-a).toFixed(3));
+  if(vert&&aspect!=='9:16')setAspect('9:16');
+  undoS=[];redoS=[];t=0;renderBin();all();await saveNow();closeBox();
+  toast(vert?'Projeto novo criado! Use “Reenquadrar” pra seguir a pessoa no vertical.':'Projeto novo criado com esse trecho! O original continua em Projetos.',5000);
+}
+/* --- título, descrição, hashtags e capítulos --- */
+function aiMetaView(){
+  const tr=transcript();let pl='youtube';try{pl=localStorage['recorte:aimeta']||'youtube'}catch(e){}
+  box.innerHTML=`<h2>📝 Título, descrição e hashtags</h2>${tr?`<label style="display:grid;gap:4px">Onde vai postar<select id="amP"><option value="youtube">YouTube (vídeo normal)</option><option value="shorts">Shorts, Reels ou TikTok</option><option value="instagram">Instagram (feed)</option></select></label>
+  <label style="display:grid;gap:4px">Algum detalhe? (opcional)<input id="amQ" placeholder="ex.: canal de culinária, tom engraçado, falar da promoção…"></label>
+  <div class="btns"><button class="pri" id="amGo">Escrever</button></div><p id="amMsg"></p><div id="amOut"></div>`:noTr()}${aiFoot()}`;
+  ovl.classList.add('on');aiWire();wireNoTr();if(!tr)return;$('#amP').value=pl;
+  $('#amGo').onclick=async()=>{const p=$('#amP').value,q=$('#amQ').value.trim(),T=total();try{localStorage['recorte:aimeta']=p}catch(e){}
+    $('#amGo').disabled=true;$('#amMsg').textContent='Escrevendo…';$('#amOut').innerHTML='';
+    const plat={youtube:'YouTube (vídeo longo)',shorts:'YouTube Shorts, Instagram Reels e TikTok',instagram:'feed do Instagram'}[p],chap=p==='youtube'&&T>=90;
+    try{const j=await aiAsk({json:true,temp:.8,system:'Você escreve títulos, descrições e hashtags que dão clique sem enganar. Responda só com JSON válido, na mesma língua da fala do vídeo.',
+      prompt:`Vídeo: "${P.name}" (${mmss(T)}), pra ${plat}${q?`. Detalhes de quem postou: ${q}`:''}.\nTranscrição [início-fim em segundos]:\n${tr}\n\nEscreva:\n- 5 opções de título (${p==='youtube'?'até 70 caracteres':'curtos, até 60 caracteres'}), variando o estilo;\n- uma descrição (${p==='youtube'?'2 parágrafos curtos, com chamada pra se inscrever no fim':'1 ou 2 frases, com chamada pra comentar ou seguir'});\n- ${p==='youtube'?'de 3 a 6':'de 5 a 10'} hashtags relevantes, sem espaço;${chap?'\n- capítulos do YouTube: o primeiro em 0 s, pelo menos 3, cada um com 10 s ou mais, títulos curtos.':''}\nFormato: {"titulos":["..."],"descricao":"...","hashtags":["#..."]${chap?',"capitulos":[{"t":0,"titulo":"..."}]':''}}`});
+      const ti=(j.titulos||j.titles||[]).map(String).filter(Boolean).slice(0,6),de=String(j.descricao||j.description||''),hs=(j.hashtags||[]).map(h=>'#'+String(h).replace(/^#+/,'').replace(/\s+/g,'')).filter(h=>h.length>1);
+      let ch=(j.capitulos||j.chapters||[]).map(c=>({t:clamp(+c.t||0,0,T),ti:String(c.titulo||c.title||'').trim()})).filter(c=>c.ti).sort((x,y)=>x.t-y.t);
+      if(ch.length){ch[0].t=0;ch=ch.filter((c,i)=>!i||c.t-ch[i-1].t>=10)}
+      const chTxt=ch.length>=3?ch.map(c=>`${mmss(c.t)} ${c.ti}`).join('\n'):'';
+      AI.meta={ti,de,hs,chTxt};
+      const cp=(id,txt)=>`<button data-cp="${id}" title="Copiar">📋</button>`;
+      $('#amMsg').textContent='Pronto! Clique em 📋 pra copiar.';
+      $('#amOut').innerHTML=`<h3>Títulos</h3><div class="aiList">${ti.map((x,i)=>`<div><span>${esc(x)}</span>${cp('t'+i)}</div>`).join('')}</div>
+        <h3>Descrição ${cp('de')}</h3><textarea id="amDe" rows="5">${esc(de)}</textarea>
+        ${hs.length?`<h3>Hashtags ${cp('hs')}</h3><p class="aiTags">${esc(hs.join(' '))}</p>`:''}
+        ${chTxt?`<h3>Capítulos ${cp('ch')}</h3><pre class="aiPre">${esc(chTxt)}</pre><p class="note">Cole na descrição do YouTube: ele cria os capítulos sozinho.</p>`:''}
+        <div class="btns"><button id="amAll">📋 Copiar descrição completa</button></div>`;
+      const get=k=>k[0]==='t'&&k!=='te'?ti[+k.slice(1)]:k==='de'?$('#amDe').value:k==='hs'?hs.join(' '):chTxt;
+      box.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>copyTxt(get(b.dataset.cp)));
+      $('#amAll').onclick=()=>copyTxt([$('#amDe').value,chTxt,hs.join(' ')].filter(Boolean).join('\n\n'));
+    }catch(e){$('#amMsg').textContent='❌ '+e.message}finally{const b=$('#amGo');b&&(b.disabled=false)}};
+}
+/* --- traduzir legendas --- */
+function aiTrView(){
+  const C=caps();let lg='en';try{lg=localStorage['recorte:aitr']||'en'}catch(e){}
+  box.innerHTML=`<h2>🌎 Traduzir legendas</h2>${C.length?`<p>${C.length} legenda${C.length>1?'s':''} no projeto. A tradução mantém o tempo de cada uma e dá pra desfazer com Ctrl+Z.</p>
+  <label style="display:grid;gap:4px">Traduzir pra<select id="atL">${Object.entries(AILANG).map(([k,v])=>`<option value="${k}">${v[0].toUpperCase()+v.slice(1)}</option>`).join('')}</select></label>
+  <label style="display:grid;gap:4px">O que fazer<select id="atW"><option value="rep">Trocar o texto das legendas</option><option value="srt">Só salvar um arquivo .srt traduzido</option></select></label>
+  <div class="btns"><button class="pri" id="atGo">Traduzir</button></div><div class="bar"><i id="atBar"></i></div><p id="atMsg"></p>`:noTr()}${aiFoot()}`;
+  ovl.classList.add('on');aiWire();wireNoTr();if(!C.length)return;$('#atL').value=lg;
+  $('#atGo').onclick=async()=>{const L=$('#atL').value,mode=$('#atW').value,lang=AILANG[L];try{localStorage['recorte:aitr']=L}catch(e){}
+    $('#atGo').disabled=true;const out=[],B=120;
+    try{for(let i=0;i<C.length;i+=B){const part=C.slice(i,i+B);$('#atMsg').textContent=`Traduzindo… ${Math.min(C.length,i+B)} de ${C.length}`;$('#atBar').style.width=Math.round(i/C.length*100)+'%';
+        let got=null;for(let k=0;k<2&&!got;k++){const j=await aiAsk({json:true,temp:.2,system:'Você é tradutor de legendas. Traduza de forma natural e curta, como legenda de verdade, mantendo o sentido e o tom. Responda só com JSON válido.',
+          prompt:`Traduza cada legenda pra ${lang}. Devolva exatamente ${part.length} itens, na mesma ordem, um pra cada legenda (não junte nem separe). Use o contexto das vizinhas pra entender as frases quebradas.\nFormato: {"t":["...", "..."]}\nLegendas:\n${JSON.stringify(part.map(c=>c.text))}`});
+          const a=Array.isArray(j)?j:j&&(j.t||j.legendas||j.items);if(Array.isArray(a)&&a.length===part.length)got=a.map(x=>String(x??'').trim())}
+        if(!got)throw new Error('O Gemini devolveu um número diferente de legendas. Tenta de novo.');out.push(...got)}
+      $('#atBar').style.width='100%';
+      if(mode==='srt'){const s=C.map((c,i)=>`${i+1}\n${srtT(c.start)} --> ${srtT(c.start+c.dur)}\n${out[i]||c.text}\n`).join('\n');saveFile(`${P.name||'legendas'} (${L}).srt`,new Blob([s],{type:'text/plain'}));$('#atMsg').textContent='Pronto! Arquivo .srt salvo. As legendas do projeto não mudaram.'}
+      else{commit(()=>{C.forEach((c,i)=>{const x=byId(c.id);if(x&&out[i])x.text=out[i]})});$('#atMsg').textContent=`Pronto! ${C.length} legendas em ${lang}. Ctrl+Z desfaz.`;toast('Legendas traduzidas 🌎')}
+    }catch(e){$('#atMsg').textContent='❌ '+e.message}finally{const b=$('#atGo');b&&(b.disabled=false)}};
+}
+$('#aiBtn').onclick=()=>aiModal();
+
 /* ---------- ajuste automático pra vertical (reenquadrar) ---------- */
 let rfRun=null;
 function rfMsg(t,p){const m=$('#rfMsg');m&&(m.textContent=t);const b=$('#rfBar');b&&p!=null&&(b.style.width=Math.round(p*100)+'%')}
@@ -1848,7 +1999,7 @@ function closeBox(){ovl.classList.remove('on');box.classList.remove('wide')}
 /* ---------- ajuda ---------- */
 let helpCur='inicio';
 const norm=x=>String(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const HELPGO={rf:()=>rfModal(),cap:()=>capModal(),'3d':()=>$('#b3dBtn').click(),snd:()=>sndModal(),exp:()=>$('#expBtn').click(),px:()=>pxModal(),ver:()=>verModal()};
+const HELPGO={rf:()=>rfModal(),cap:()=>capModal(),'3d':()=>$('#b3dBtn').click(),snd:()=>sndModal(),exp:()=>$('#expBtn').click(),px:()=>pxModal(),ver:()=>verModal(),ia:()=>aiModal()};
 function helpModal(id){
   const A=window.AJUDA||[];if(!A.length)return;if(id&&A.some(x=>x.id===id))helpCur=id;
   try{localStorage['recorte:helpSeen']='1'}catch(e){}

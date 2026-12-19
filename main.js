@@ -4,7 +4,7 @@
 // - salva arquivos com a janela nativa do Windows
 // - exporta vídeo com FFmpeg (H.264 MP4), recebendo os quadros do editor
 
-const { app, BrowserWindow, protocol, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, protocol, ipcMain, dialog, shell, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -487,3 +487,102 @@ function guardWindow(w) {
   });
   w.on('responsive', () => { asking = false; });
 }
+
+/* ---------- IA (Gemini) ----------
+   Cada pessoa usa a PRÓPRIA chave (Google AI Studio). Ela fica criptografada pelo Windows (safeStorage)
+   em <dados do app>/ia.json e nunca vai pra interface, pro projeto ou pro GitHub: as chamadas saem daqui. */
+const AI_BASE = process.env.RECORTE_AI_BASE || 'https://generativelanguage.googleapis.com';
+const aiFile = () => path.join(app.getPath('userData'), 'ia.json');
+let aiCfg = null; // { key, model, models, enc }
+function aiLoad() {
+  if (aiCfg) return aiCfg;
+  aiCfg = {};
+  try {
+    const o = JSON.parse(fs.readFileSync(aiFile(), 'utf8'));
+    let key = '';
+    if (o.k) key = o.enc && safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(Buffer.from(o.k, 'base64')) : Buffer.from(o.k, 'base64').toString('utf8');
+    aiCfg = { key, model: o.model || '', models: o.models || [], enc: !!o.enc };
+  } catch {}
+  return aiCfg;
+}
+function aiSave(c) {
+  const enc = safeStorage.isEncryptionAvailable();
+  const k = c.key ? (enc ? safeStorage.encryptString(c.key) : Buffer.from(c.key, 'utf8')).toString('base64') : '';
+  fs.mkdirSync(path.dirname(aiFile()), { recursive: true });
+  fs.writeFileSync(aiFile(), JSON.stringify({ k, enc, model: c.model || '', models: c.models || [] }));
+  aiCfg = { ...c, enc };
+}
+async function aiHttp(url, key, body, ms = 120000) {
+  const ac = new AbortController(), to = setTimeout(() => ac.abort(), ms);
+  try {
+    const r = await fetch(url, { method: body ? 'POST' : 'GET', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: ac.signal });
+    let j = null; try { j = await r.json(); } catch {}
+    return { status: r.status, j };
+  } catch (e) { return { status: 0, j: null, err: e.name === 'AbortError' ? 'timeout' : String(e.message || e) }; }
+  finally { clearTimeout(to); }
+}
+function aiErr(r) {
+  const m = r.j?.error?.message || '', st = r.j?.error?.status || '';
+  if (r.status === 0) return r.err === 'timeout' ? 'O Gemini demorou demais pra responder. Tenta de novo.' : 'Sem conexão com o Gemini. Confira a internet.';
+  if (r.status === 400 && /api key|API_KEY/i.test(m + st)) return 'Essa chave não foi aceita. Confira se copiou ela inteira.';
+  if (r.status === 401 || r.status === 403) return /location|region|country/i.test(m) ? 'O Gemini não está liberado na sua região.' : 'A chave não tem permissão pra usar o Gemini.';
+  if (r.status === 429) return 'O limite grátis do Gemini acabou por agora. Espera um pouco (ou até amanhã) e tenta de novo.';
+  if (r.status >= 500) return 'O Gemini está fora do ar ou sobrecarregado. Tenta de novo daqui a pouco.';
+  return 'O Gemini respondeu com erro' + (m ? ': ' + m.slice(0, 200) : ` (${r.status}).`);
+}
+// pega os modelos da chave e escolhe o Flash estável mais novo (os nomes mudam com o tempo)
+const vnum = n => (n.match(/gemini-(\d+(?:\.\d+)?)/) || [0, 0])[1] * 1;
+async function aiModels(key) {
+  const out = []; let tok = '';
+  for (let i = 0; i < 5; i++) {
+    const r = await aiHttp(`${AI_BASE}/v1beta/models?pageSize=200${tok ? '&pageToken=' + encodeURIComponent(tok) : ''}`, key, null, 20000);
+    if (r.status !== 200) return { err: aiErr(r) };
+    for (const m of r.j.models || []) {
+      const id = String(m.name || '').replace(/^models\//, '');
+      if (!/^gemini-/.test(id) || !(m.supportedGenerationMethods || []).includes('generateContent')) continue;
+      if (/image|tts|live|audio|embedding|robotics|computer|exp/i.test(id)) continue;
+      out.push({ id, name: m.displayName || id });
+    }
+    tok = r.j.nextPageToken; if (!tok) break;
+  }
+  return { models: out };
+}
+function aiPick(models) {
+  const ids = models.map(m => m.id);
+  const stable = ids.filter(x => /^gemini-\d+(\.\d+)?-flash$/.test(x)).sort((a, b) => vnum(b) - vnum(a));
+  return stable[0] || (ids.includes('gemini-flash-latest') && 'gemini-flash-latest') || ids.find(x => /flash/.test(x) && !/preview/.test(x)) || ids.find(x => /flash/.test(x)) || ids[0] || '';
+}
+ipcMain.handle('ai-status', () => { const c = aiLoad(); return { has: !!c.key, model: c.model || '', models: c.models || [], tail: c.key ? c.key.slice(-4) : '', enc: c.key ? c.enc : safeStorage.isEncryptionAvailable() }; });
+ipcMain.handle('ai-set-key', async (_e, key) => {
+  key = String(key || '').trim();
+  if (!/^[A-Za-z0-9_\-.]{20,200}$/.test(key)) return { ok: false, err: 'Isso não parece uma chave do Gemini. Ela é um texto comprido, geralmente começando com "AIza".' };
+  const r = await aiModels(key); if (r.err) return { ok: false, err: r.err };
+  const model = aiPick(r.models); if (!model) return { ok: false, err: 'A chave funcionou, mas não achei nenhum modelo Gemini disponível nela.' };
+  aiSave({ key, model, models: r.models });
+  return { ok: true, model, models: r.models, enc: aiCfg.enc };
+});
+ipcMain.handle('ai-set-model', (_e, m) => { const c = aiLoad(); if (!c.key || !(c.models || []).some(x => x.id === m)) return false; aiSave({ ...c, model: m }); return true; });
+ipcMain.handle('ai-clear', () => { try { fs.rmSync(aiFile(), { force: true }); } catch {} aiCfg = {}; return true; });
+// o jeito de pedir JSON mudou entre versões da API: tenta o atual, depois o antigo, depois só texto
+let aiJsonMode = 0;
+const JSON_MODES = [g => ({ ...g, responseFormat: { text: { mimeType: 'application/json' } } }), g => ({ ...g, responseMimeType: 'application/json' }), g => g];
+ipcMain.handle('ai-gen', async (_e, o) => {
+  const c = aiLoad(); if (!c.key) return { ok: false, err: 'Coloque sua chave do Gemini primeiro.', nokey: true };
+  const model = c.model || 'gemini-flash-latest';
+  const base = { contents: [{ role: 'user', parts: [{ text: String(o.prompt || '').slice(0, 900000) }] }] };
+  if (o.system) base.systemInstruction = { parts: [{ text: String(o.system) }] };
+  const gc = { temperature: o.temp ?? 0.4 };
+  for (let tries = 0; tries < 6; tries++) {
+    const mode = o.json ? aiJsonMode : 2;
+    const r = await aiHttp(`${AI_BASE}/v1beta/models/${encodeURIComponent(model)}:generateContent`, c.key, { ...base, generationConfig: JSON_MODES[mode](gc) });
+    if (r.status === 400 && o.json && mode < 2 && /unknown name|invalid json payload|responseFormat|responseMimeType|cannot find field/i.test(r.j?.error?.message || '')) { aiJsonMode = mode + 1; continue; }
+    if ((r.status === 429 || r.status === 503) && tries < 2) { await new Promise(z => setTimeout(z, 4000 * (tries + 1))); continue; }
+    if (r.status === 404) return { ok: false, err: `O modelo ${model} não está mais disponível. Escolha outro em IA → Chave e modelo.` };
+    if (r.status !== 200) return { ok: false, err: aiErr(r) };
+    const cand = r.j?.candidates?.[0];
+    const text = (cand?.content?.parts || []).filter(p => !p.thought && typeof p.text === 'string').map(p => p.text).join('');
+    if (!text) return { ok: false, err: cand?.finishReason === 'SAFETY' || r.j?.promptFeedback?.blockReason ? 'O Gemini se recusou a responder sobre esse conteúdo.' : 'O Gemini voltou sem resposta. Tenta de novo.' };
+    return { ok: true, text, model, cut: cand?.finishReason === 'MAX_TOKENS' };
+  }
+  return { ok: false, err: 'Não consegui falar com o Gemini. Tenta de novo.' };
+});

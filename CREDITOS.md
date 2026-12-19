@@ -19,6 +19,7 @@ Ele usa estes projetos de terceiros (obrigado a todos!):
 |---|---|---|
 | [Transformers.js (Hugging Face)](https://github.com/huggingface/transformers.js) 4.3.2 | Apache-2.0 | Roda os modelos de IA dentro do próprio PC. |
 | [ONNX Runtime Web (Microsoft)](https://onnxruntime.ai) | MIT | Motor que executa os modelos (vem dentro do Transformers.js). |
+| [Google Gemini (API)](https://ai.google.dev/gemini-api/terms) | Termos da API do Gemini | Opcional. Melhores momentos, títulos e tradução de legendas, com a chave de cada pessoa. |
 | [Whisper (OpenAI), versões ONNX da comunidade](https://github.com/openai/whisper) | MIT | Legenda automática. Baixado do Hugging Face na primeira vez que você usa. |
 | [MODNet](https://github.com/ZHKKKe/MODNet) | Apache-2.0 | Remover fundo sem tela verde. Baixado na primeira vez que você usa. |
 

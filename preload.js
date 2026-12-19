@@ -39,6 +39,12 @@ contextBridge.exposeInMainWorld('native', {
   findMedia: (dir, wants) => ipcRenderer.invoke('find-media', dir, wants),
   // antes de fechar: a interface salva e avisa que terminou
   onFlush: cb => ipcRenderer.on('flush', async () => { try { await cb(); } catch {} ipcRenderer.send('flushed'); }),
+  // IA (Gemini): a chave nunca vem pra cá; só o status e as respostas
+  aiStatus: () => ipcRenderer.invoke('ai-status'),
+  aiSetKey: k => ipcRenderer.invoke('ai-set-key', k),
+  aiSetModel: m => ipcRenderer.invoke('ai-set-model', m),
+  aiClear: () => ipcRenderer.invoke('ai-clear'),
+  aiGen: o => ipcRenderer.invoke('ai-gen', o),
   takeOpenFile: () => ipcRenderer.invoke('take-open-file'),
   onOpenFile: cb => ipcRenderer.on('open-file', (_e, p) => cb(p))
 });
